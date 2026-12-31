@@ -100,7 +100,7 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
 
   return (
     <div 
-      className={`animate-fade-up comic-card  overflow-hidden transition-all duration-300 ${isExpanded ? 'bg-white/80' : ''}`}
+      className={`animate-fade-up card  overflow-hidden transition-all duration-300 `}
       style={{ animationDelay: `${delay}ms` }}
     >
       <div 
@@ -124,34 +124,31 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
               strokeDashoffset={offset}
             />
           </svg>
-          <span className={`text-[11px] font-bold ${colorClass}`}>{displayPercentage}</span>
+          <span className={`text-[12px] font-semibold tabular-nums ${colorClass}`}>{displayPercentage}</span>
         </div>
         
         <div className="flex-1 min-w-0">
-          <h3 className="truncate font-semibold text-sm text-emerald-950 mb-1" title={subject.Title}>
+          <h3 className="text-[16px] font-semibold leading-snug text-ink mb-1" title={subject.Title}>
             {subject.Title}
           </h3>
-          <div className="flex items-center gap-3 text-[11px] font-medium text-emerald-950/60 mb-2">
+          <div className="flex flex-wrap gap-x-3 text-[14px] text-ink-soft mb-1.5">
             <span className="flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-900/20" />
               {simulatedDelivered} delivered
             </span>
             <span className="flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/80" />
               {attended} attended
             </span>
             <span className="flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-sky-500/80" />
               {leavesLeft}/{TOTAL_LEAVES} leaves left
             </span>
           </div>
           
-          <div className="inline-flex flex-col rounded-lg bg-gradient-to-r from-emerald-900/5 to-transparent py-1 px-2 border-l-2 border-emerald-500">
-            <p className="text-[11px] font-semibold text-emerald-950 leading-tight">
+          <div className="flex flex-col">
+            <p className="text-[14px] font-medium text-ink leading-snug">
               {predictionMessage}
             </p>
             {predictionSubtext && (
-              <p className="text-[9px] font-medium text-emerald-950/60 mt-0.5">
+              <p className="text-[13px] text-ink-soft mt-0.5">
                 {predictionSubtext}
               </p>
             )}
@@ -224,9 +221,9 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
                     const st = STATUS_STYLE[recordStatus(rec)];
 
                     return (
-                      <div key={i} className="flex items-center justify-between py-1.5 px-3 rounded-xl bg-white/50 border border-white/40 shadow-sm">
+                      <div key={i} className="flex items-center justify-between py-1.5 px-3 rounded-lg bg-ink/[0.04]">
                         <span className="text-xs font-medium text-emerald-950/80">{dateStr}</span>
-                        <span className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md ${st.badge}`}>
+                        <span className={`text-[13px] font-medium px-2 py-0.5 rounded-md ${st.badge}`}>
                           {st.label}
                         </span>
                       </div>

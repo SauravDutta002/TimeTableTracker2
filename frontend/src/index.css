@@ -1,12 +1,17 @@
-@import url("https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;500;600;700;800&family=Patrick+Hand&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&display=swap");
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Patrick Hand", "Nunito", ui-sans-serif, sans-serif;
-  /* Ink: the app uses the two darkest emerald shades for text and outlines */
-  --color-emerald-900: #2B3345;
-  --color-emerald-950: #1F2430;
+  --font-sans: "Figtree", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --color-page: #F4F5F7;
+  --color-ink: #14171F;
+  --color-ink-soft: #5D6472;
+  --color-line: #E7E9ED;
+  --color-accent: #1F5EFF;
+  --color-accent-soft: #EAF0FF;
+  /* Older components still name their text colour this way */
+  --color-emerald-900: #14171F;
+  --color-emerald-950: #14171F;
 }
 
 html,
@@ -17,11 +22,16 @@ body,
 
 body {
   margin: 0;
-  background: #CDEBFA;
-  color: #1F2430;
-  font-family: "Nunito", ui-sans-serif, system-ui, sans-serif;
+  background: #F4F5F7;
+  color: #14171F;
+  font-family: "Figtree", -apple-system, "Segoe UI", system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+}
+
+:focus-visible {
+  outline: 2px solid #1F5EFF;
+  outline-offset: 2px;
 }
 
 * {
@@ -40,11 +50,12 @@ body {
   display: none;
 }
 
-.glass-card {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.4));
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(20px);
-  box-shadow: 0 4px 20px rgba(44, 54, 40, 0.05);
+@layer components {
+  .card {
+    background-color: #fff;
+    border-radius: 20px;
+    box-shadow: 0 1px 2px rgb(20 23 31 / 0.05);
+  }
 }
 
 .safe-top {
@@ -68,36 +79,6 @@ body {
   animation: fade-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-.animate-float {
-  animation: float 3s ease-in-out infinite;
-}
-
-@keyframes blink {
-  0%, 96%, 98%, 100% { transform: scaleY(1); }
-  97%, 99% { transform: scaleY(0.1); }
-}
-
-@keyframes scan {
-  0% { transform: translateY(-100%); }
-  100% { transform: translateY(100%); }
-}
-
-@keyframes lookAround {
-  0%, 100% { transform: translateX(0); }
-  20% { transform: translateX(-2px); }
-  40% { transform: translateX(0); }
-  60% { transform: translateX(2px); }
-  80% { transform: translateX(0); }
-}
-
 @keyframes pop-in {
   from {
     opacity: 0;
@@ -119,87 +100,11 @@ body {
   transform: scale(0.96);
 }
 
-/* Printed halftone dots over the tab colour, fading down the page */
-.bg-ambient {
-  background-image: linear-gradient(180deg, transparent 0, rgb(255 255 255 / 0.72) 460px), radial-gradient(rgb(255 255 255 / 0.75) 1.6px, transparent 2px);
-  background-size: auto, 12px 12px;
-}
-
-/* Comic-strip panel: a thin ink border on white, nothing else. In the
-   components layer so utility classes can still override it. */
-@layer components {
-  .comic-card {
-    background-color: #fff;
-    border: 1.5px solid #1F2430;
-    border-radius: 5px;
-  }
-  /* Panels that share their borders, like a printed strip */
-  .strip {
-    gap: 1.5px;
-    background-color: #1F2430;
-    border: 1.5px solid #1F2430;
-    border-radius: 5px;
-    overflow: hidden;
-  }
-}
-
 @keyframes bar-grow { from { transform: scaleY(0); } }
 .bar-grow { transform-origin: bottom; animation: bar-grow 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
-@keyframes icon-pop { 0% { transform: scale(0.7) rotate(-12deg); } 55% { transform: scale(1.2) rotate(6deg); } }
-.icon-pop { animation: icon-pop 0.45s ease-out; }
-@keyframes walk { 0%, 100% { transform: scaleX(-1) rotate(-5deg); } 50% { transform: scaleX(-1) translateY(-2px) rotate(5deg); } }
-.walk { transform: scaleX(-1); animation: walk 0.7s ease-in-out infinite; }
-@keyframes bubble { 0% { opacity: 0; transform: scale(0.5); } 12% { opacity: 1; transform: scale(1.08); } 20%, 85% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
-.bubble { transform-origin: 0% 100%; animation: bubble 1.8s ease-out both; }
-
-/* Beagle scene. Limbs drawn around local points use explicit origins in SVG units. */
-@keyframes bs-dance { 0%, 100% { transform: translateY(0) rotate(-4deg) scaleY(0.97); } 25% { transform: translateY(-7px) rotate(0) scaleY(1.03); } 50% { transform: translateY(0) rotate(4deg) scaleY(0.97); } 75% { transform: translateY(-7px) rotate(0) scaleY(1.03); } }
-.bs-dance { animation: bs-dance 0.9s ease-in-out infinite; }
-@keyframes bs-kick { 0%, 100% { transform: rotate(16deg); } 50% { transform: rotate(-10deg); } }
-.bs-leg-a { transform-origin: -6px -14px; animation: bs-kick 0.45s ease-in-out infinite; }
-.bs-leg-b { transform-origin: 8px -14px; animation: bs-kick 0.45s ease-in-out -0.225s infinite; }
-@keyframes bs-swing { 0%, 100% { transform: rotate(-24deg); } 50% { transform: rotate(26deg); } }
-.bs-arm-a { transform-origin: -8px -37px; animation: bs-swing 0.45s ease-in-out infinite; }
-.bs-arm-b { transform-origin: 10px -38px; animation: bs-swing 0.45s ease-in-out -0.225s infinite; }
-@keyframes bs-wave { 0%, 60%, 100% { transform: rotate(0); } 70%, 90% { transform: rotate(28deg); } 80% { transform: rotate(-8deg); } }
-.bs-wave { transform-origin: -8px -37px; animation: bs-wave 3s ease-in-out infinite; }
-@keyframes bs-bop { 0%, 100% { transform: rotate(5deg); } 50% { transform: rotate(-7deg); } }
-.bs-bop { animation: bs-bop 0.9s ease-in-out infinite; }
-.bs-dance .bs-ear { transform-origin: 10px -36px; animation: bs-flap 0.45s ease-in-out infinite; }
-.bs-dance .bs-ear-far { transform-origin: -6px -36px; animation: bs-flap 0.45s ease-in-out infinite reverse; }
-@keyframes bs-flap { 0%, 100% { transform: rotate(-52deg); } 50% { transform: rotate(-4deg); } }
-@keyframes bs-ear { 0%, 80%, 100% { transform: rotate(0); } 88% { transform: rotate(-14deg); } }
-.bs-ear { transform-origin: 10px -36px; animation: bs-ear 4s ease-in-out infinite; }
-@keyframes bs-nod { 50% { transform: rotate(-4deg); } }
-.bs-nod { animation: bs-nod 3.6s ease-in-out infinite; }
-@keyframes bs-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.1); } }
-.bs-blink { transform-origin: 0 -24px; animation: bs-blink 3.8s infinite; }
-@keyframes bs-tail { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(14deg); } }
-.bs-tail { transform-box: fill-box; transform-origin: 0% 100%; animation: bs-tail 0.5s ease-in-out infinite; }
-@keyframes bs-breathe { 50% { transform: scaleY(1.09); } }
-.bs-breathe { transform-origin: 0 0; animation: bs-breathe 3.2s ease-in-out infinite; }
-.bs-breathe ~ g .bs-ear { animation-duration: 6s; }
-@keyframes bs-page { 0%, 70% { transform: scaleX(1); } 90%, 100% { transform: scaleX(-1); } }
-.bs-page { transform-origin: 0 0; animation: bs-page 5s ease-in-out infinite; }
-@keyframes bs-jump { 0% { transform: scaleY(0.85); } 40% { transform: translateY(-20px) scaleY(1.06); } 80% { transform: translateY(0) scaleY(0.93); } }
-.bs-jump { animation: bs-jump 0.55s ease-out; }
-@keyframes bs-fly { to { offset-distance: 100%; } }
-.bs-fly { offset-path: path("M20 16 q26 12 14 -10 q-12 -20 -24 0 q-6 16 16 34 q-40 -2 -38 -30 q8 -26 32 6 Z"); offset-rotate: 0deg; animation: bs-fly 6s linear infinite; }
-@keyframes bs-trail { to { stroke-dashoffset: -32; } }
-.bs-trail { animation: bs-trail 2s linear infinite; }
-@keyframes bs-wing { 50% { transform: rotate(-38deg); } }
-.bs-wing { transform-origin: 15px 17px; animation: bs-wing 0.28s ease-in-out infinite; }
-@keyframes bs-rays { to { transform: rotate(360deg); } }
-.bs-rays { animation: bs-rays 40s linear infinite; }
-@keyframes bs-cloud { from { transform: translateX(-90px); } to { transform: translateX(330px); } }
-.bs-cloud { animation: bs-cloud 48s linear -13s infinite; }
-@keyframes bs-cloud-slow { from { transform: translateX(-280px); } to { transform: translateX(140px); } }
-.bs-cloud-slow { animation: bs-cloud-slow 70s linear -46s infinite; }
-@keyframes bs-star { 50% { opacity: 0.2; } }
-.bs-star { animation: bs-star 2.6s ease-in-out infinite; }
-@keyframes bs-z { 0% { opacity: 0; transform: translate(8px, 8px); } 30%, 60% { opacity: 1; } 100% { opacity: 0; transform: translate(-6px, -10px); } }
-.bs-z { animation: bs-z 3.6s ease-in-out infinite both; }
+@keyframes grow-in { from { opacity: 0; transform: scaleX(0.4); } }
+.grow-in { transform-origin: left; animation: grow-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

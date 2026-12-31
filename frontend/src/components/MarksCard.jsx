@@ -38,9 +38,9 @@ export default function MarksCard({ subject }) {
   }
 
   return (
-    <div className="animate-fade-up comic-card p-4 mb-3">
+    <div className="animate-fade-up card p-4 ">
       <div className="flex items-start justify-between gap-3 mb-3">
-        <h3 className="font-semibold text-sm text-emerald-950 leading-snug">
+        <h3 className="font-semibold text-[16px] text-emerald-950 leading-snug">
           {name}
         </h3>
         {percentage && (
@@ -57,9 +57,9 @@ export default function MarksCard({ subject }) {
           </span>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl bg-emerald-900/5 ring-1 ring-emerald-900/5">
-          <table className="w-full text-left text-[11px]">
-            <thead className="bg-emerald-900/5 text-emerald-950/60 font-semibold uppercase tracking-wider">
+        <div className="overflow-hidden rounded-xl bg-ink/[0.04]">
+          <table className="w-full text-left text-[14px]">
+            <thead className="bg-emerald-900/5 text-emerald-950/60 font-semibold ">
               <tr>
                 <th className="px-3 py-2">Component</th>
                 <th className="px-3 py-2 text-right">Max</th>

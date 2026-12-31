@@ -136,6 +136,13 @@ async function login(uid, password, maxAttempts = 3, maxLoads = 10) {
   throw codedError(`Login failed: ${lastError}. Please try again in a few minutes.`, 'LOGIN_FAILED');
 }
 
+/** End the session on the portal, as its own Log out button does. */
+async function logout(session) {
+  await session.postRaw(BASE_URL + '/StudentHome.aspx/Logout', '{}', 'application/json; charset=utf-8', {
+    headers: { Referer: BASE_URL + '/StudentHome.aspx', 'X-Requested-With': 'XMLHttpRequest' },
+  });
+}
+
 /**
  * Fetch student's full name from the profile page.
  */
@@ -651,6 +658,7 @@ async function fetchAllData(session) {
 
 module.exports = {
   login,
+  logout,
   getProfile,
   getAttendance,
   getFullAttendance,

@@ -44,13 +44,15 @@ router.get('/refresh', async (req, res) => {
 
     // Only an expired session should make the client log in again.
     // Never overwrite good cached data with a failed fetch.
-    // A menu-less session never recovers, so replace it, but at most hourly.
+    // A menu-less session never recovers, so replace it: hourly by itself, or
+    // after two minutes when the user pressed the button (?force=1).
+    const retryAfter = req.query.force === '1' ? 2 * 60 * 1000 : 60 * 60 * 1000;
     const staleIncomplete =
-      data.attendance.error === 'PORTAL_INCOMPLETE' && Date.now() - req.session.loginTime > 60 * 60 * 1000;
+      data.attendance.error === 'PORTAL_INCOMPLETE' && Date.now() - req.session.loginTime > retryAfter;
     if (data.attendance.error && data.attendance.error !== 'SESSION_EXPIRED' && !staleIncomplete) {
       return res.status(502).json({
         success: false,
-        error: 'The university portal did not return attendance. Try again later.',
+        error: 'The university portal sent no data this time. Try again in a few minutes',
       });
     }
     if (data.attendance.error) {

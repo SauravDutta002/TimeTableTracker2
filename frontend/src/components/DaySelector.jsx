@@ -1,30 +1,25 @@
 import { DAYS } from "../data/timetable.js";
 
-const SHORT = { Mon: "M", Tue: "T", Wed: "W", Thu: "T", Fri: "F", Sat: "S" };
-
 export default function DaySelector({ selectedDay, todayKey, onSelect }) {
+  const index = DAYS.indexOf(selectedDay);
   return (
-    <div className="flex items-center justify-between gap-1.5">
-      {DAYS.map((day) => {
-        const isSelected = day === selectedDay;
-        const isToday = day === todayKey;
-        return (
-          <button
-            key={day}
-            onClick={() => onSelect(day)}
-            className={`press relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-medium transition-colors duration-200 ${
-              isSelected
-                ? "border-[1.5px] border-emerald-950 bg-[#F0503F] font-bold text-white"
-                : "border-[1.5px] border-emerald-950/25 bg-white/60 text-emerald-950/80 hover:bg-white"
-            }`}
-          >
-            {SHORT[day]}
-            {isToday && !isSelected && (
-              <span className="absolute bottom-1 h-1 w-1 rounded-full bg-[#F0503F]" />
-            )}
-          </button>
-        );
-      })}
+    <div className="relative flex rounded-2xl bg-ink/[0.06] p-1">
+      <div
+        className="absolute bottom-1 left-1 top-1 rounded-xl bg-white shadow-[0_1px_3px_rgb(20_23_31/0.14)] transition-transform duration-300 ease-out"
+        style={{ width: `calc((100% - 8px) / ${DAYS.length})`, transform: `translateX(${index * 100}%)` }}
+      />
+      {DAYS.map((day) => (
+        <button
+          key={day}
+          onClick={() => onSelect(day)}
+          aria-pressed={day === selectedDay}
+          aria-label={day === todayKey ? `${day}, today` : day}
+          className={`relative h-10 flex-1 text-[14px] ${day === selectedDay ? "font-semibold text-ink" : "font-medium text-ink-soft"}`}
+        >
+          {day}
+          {day === todayKey && <span className="absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" />}
+        </button>
+      ))}
     </div>
   );
 }

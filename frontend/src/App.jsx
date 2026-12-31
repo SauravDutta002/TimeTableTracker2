@@ -17,8 +17,7 @@ import {
 import DaySelector from "./components/DaySelector.jsx";
 import HeroStatus from "./components/HeroStatus.jsx";
 import StatCard from "./components/StatCard.jsx";
-import RingProgress from "./components/RingProgress.jsx";
-import MeetupCard from "./components/MeetupCard.jsx";
+import DayTimeline from "./components/DayTimeline.jsx";
 import PersonToggle from "./components/PersonToggle.jsx";
 import ScheduleList from "./components/ScheduleList.jsx";
 import TogetherView from "./components/TogetherView.jsx";
@@ -30,7 +29,6 @@ import AttendanceCard from "./components/AttendanceCard.jsx";
 import MarksCard from "./components/MarksCard.jsx";
 import CgpaCard from "./components/CgpaCard.jsx";
 import ResultsCard from "./components/ResultsCard.jsx";
-import BeagleScene, { SleepyBeagle } from "./components/BeagleScene.jsx";
 import PerformanceChart from "./components/PerformanceChart.jsx";
 import { parvaazGreeting, simpleGreeting } from "./data/greetings.js";
 import useDataSync from "./hooks/useDataSync.js";
@@ -40,26 +38,6 @@ import { HiOutlineAdjustmentsHorizontal, HiOutlineMinus, HiOutlinePlus } from 'r
 
 const REAL_TODAY = todayKey();
 const DEFAULT_DAY = DAYS.includes(REAL_TODAY) ? REAL_TODAY : "Mon";
-
-function StatusRing({ status, id }) {
-  const isBusy = status.type === "class" || status.type === "lab";
-  return (
-    <RingProgress progress={isBusy ? status.progress : 1} size={44} stroke={4} id={id}>
-      <span className="text-[10px] font-semibold text-emerald-950">
-        {isBusy ? `${Math.round(status.progress * 100)}%` : "🤝"}
-      </span>
-    </RingProgress>
-  );
-}
-
-// Each tab is its own colour page, like a Sunday comics section
-const TAB_COLORS = {
-  today: "#CDEBFA",
-  schedule: "#FFEBA8",
-  together: "#FFD0C2",
-  attendance: "#CFEFC4",
-  marks: "#DED3FA",
-};
 
 export default function App() {
   const [now, setNow] = useState(new Date());
@@ -99,7 +77,14 @@ export default function App() {
   const handleSyncError = useCallback((text) => showToast(text, true), [showToast]);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  useDataSync(cuimsToken, cuimsData, setCuimsData, setCuimsToken, handleDataUpdated, handleSyncError);
+  const syncNow = useDataSync(cuimsToken, cuimsData, setCuimsData, setCuimsToken, handleDataUpdated, handleSyncError);
+
+  const [loadingResults, setLoadingResults] = useState(false);
+  const handleLoadResults = async () => {
+    setLoadingResults(true);
+    await syncNow({ force: true });
+    setLoadingResults(false);
+  };
 
   const [alertsOn, setAlertsOn] = useState(pushEnabled);
   const [alertsBusy, setAlertsBusy] = useState(false);
@@ -229,11 +214,6 @@ export default function App() {
     : null;
 
   const heroBlock = freeNowBlock ?? upcomingBlocks[0] ?? null;
-  const totalFreeMinutes = upcomingBlocks.reduce((sum, b) => sum + b.duration, 0);
-  const longestBlock = upcomingBlocks.reduce(
-    (max, b) => (b.duration > (max?.duration ?? 0) ? b : max),
-    null
-  );
 
   const dateLabel = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
   const { greeting, compliment } = viewer === "friend" ? parvaazGreeting(now) : simpleGreeting(now);
@@ -241,8 +221,8 @@ export default function App() {
   return (
     <>
       <div
-        className={`fixed top-3 left-1/2 z-[100] -translate-x-1/2 pointer-events-none rounded-full px-4 py-2 text-xs font-semibold text-white shadow-lg transition-all duration-300 ${
-          toast.isError ? 'bg-[#E04436]' : 'bg-emerald-950'
+        className={`fixed top-3 left-1/2 z-[100] -translate-x-1/2 pointer-events-none w-max max-w-[90vw] rounded-2xl px-4 py-2.5 text-center text-[14px] font-semibold text-white shadow-lg transition-all duration-300 ${
+          toast.isError ? 'bg-[#D3362D]' : 'bg-ink'
         } ${
           showUpdatedToast ? 'translate-y-0 opacity-100' : '-translate-y-6 opacity-0'
         }`}
@@ -260,25 +240,25 @@ export default function App() {
           }}
         />
       )}
-      <div className="bg-ambient min-h-screen transition-colors duration-500" style={{ backgroundColor: TAB_COLORS[activeTab] }}>
+      <div className="min-h-screen bg-page">
         <div className="safe-top mx-auto flex min-h-screen w-full max-w-md flex-col px-4 pb-28 pt-6">
         <header className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-[32px] font-serif leading-none text-emerald-950">
+            <h2 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-ink">
               {greeting}
             </h2>
             {compliment && (
               <p className="mt-0.5 text-[13px] font-medium leading-snug text-emerald-800/80">{compliment}</p>
             )}
-            <p className="mt-1.5 text-[12px] text-emerald-950/75 font-semibold">{dateLabel}</p>
+            <p className="mt-0.5 text-[15px] text-ink-soft">{dateLabel}</p>
           </div>
-          <div className="flex shrink-0 -space-x-2">
+          <div className="flex shrink-0 gap-2">
             {Object.values(PEOPLE).map((p) => (
               <button
                 key={p.id}
                 onClick={() => setViewer(p.id)}
-                className={`press flex h-9 w-9 items-center justify-center rounded-full border-[1.5px] border-emerald-950 bg-gradient-to-br text-[12px] font-semibold text-emerald-950 ring-2 bg-clip-padding transition-shadow ${p.gradient} ${
-                  viewer === p.id ? "ring-emerald-950" : "ring-transparent"
+                className={`press flex h-10 w-10 items-center justify-center rounded-full text-[15px] font-semibold transition-colors ${
+                  viewer === p.id ? "bg-ink text-white" : "bg-ink/[0.06] text-ink"
                 }`}
               >
                 {p.initials}
@@ -289,83 +269,47 @@ export default function App() {
 
         <InstallPrompt />
 
-        <DaySelector selectedDay={selectedDay} todayKey={realToday} onSelect={setSelectedDay} />
+        {(activeTab === "today" || activeTab === "schedule") && (
+          <DaySelector selectedDay={selectedDay} todayKey={realToday} onSelect={setSelectedDay} />
+        )}
 
         {activeTab === "today" && (
           <div key="today" className="animate-fade-up mt-5 flex flex-col gap-3">
-            <div className="comic-card p-4 overflow-hidden">
-              <div className="-mx-4 -mt-4 mb-3 h-52 overflow-hidden border-b-[1.5px] border-emerald-950">
-                <BeagleScene
-                  busy={primaryStatus.type === "class" || primaryStatus.type === "lab"}
-                  hour={now.getHours()}
-                  className="h-full"
-                />
-              </div>
-              <HeroStatus
-                status={primaryStatus}
-                isToday={isViewingToday}
-                dayLabel={`${selectedDay} schedule`}
-                showMascot={viewer === "friend"}
-              />
-            </div>
+            <HeroStatus status={primaryStatus} isToday={isViewingToday} dayLabel={`${selectedDay} at ${minutesToLabel(previewSeconds / 60)}`} />
 
-            <div className="strip grid grid-cols-2">
+            <div className="grid grid-cols-2 gap-3">
               <StatCard
-                color="#FFD9CC"
                 label={secondaryPerson.name}
                 value={(STATUS_META[secondaryStatus.type] ?? STATUS_META.off).label}
                 sub={
-                  secondaryStatus.type === "class" || secondaryStatus.type === "lab" ? (
-                    <span className="mt-0.5 inline-flex items-center rounded-lg bg-emerald-900/10 px-2 py-0.5 text-[20px] font-bold leading-none text-emerald-950">
-                      {secondaryStatus.room ? secondaryStatus.room.replace("Block-", "") : courseNumber(secondaryStatus.subject)}
-                    </span>
-                  ) : secondaryStatus.secondsToStart ? (
-                    <span className="tabular-nums">In {countdownLabel(secondaryStatus.secondsToStart)}</span>
-                  ) : (
-                    "Available"
-                  )
+                  secondaryStatus.type === "class" || secondaryStatus.type === "lab"
+                    ? secondaryStatus.room
+                      ? secondaryStatus.room.replace("Block-", "")
+                      : courseNumber(secondaryStatus.subject)
+                    : secondaryStatus.secondsToStart
+                      ? `In ${countdownLabel(secondaryStatus.secondsToStart)}`
+                      : null
                 }
-                right={<StatusRing status={secondaryStatus} id="secondary-ring" />}
               />
-
               <StatCard
-                color={freeNowBlock ? "#FFD23F" : "#FFF3C9"}
-                label="Free To Meet"
-                value={freeNowBlock ? "Yes" : "No"}
+                label="Free together"
+                accent={!!freeNowBlock}
+                value={freeNowBlock ? "Now" : heroBlock ? minutesToLabel(heroBlock.start) : isViewingToday ? "Not today" : "None"}
                 sub={
-                  freeNowBlock ? (
-                    <span className="tabular-nums">
-                      {countdownLabel(freeNowBlock.end * 60 - nowSec)} left
-                    </span>
-                  ) : heroBlock ? (
-                    `Next at ${minutesToLabel(heroBlock.start)}`
-                  ) : (
-                    "Not today"
-                  )
+                  freeNowBlock
+                    ? `${countdownLabel(freeNowBlock.end * 60 - nowSec)} left`
+                    : heroBlock
+                      ? `For ${durationLabel(heroBlock.duration)}`
+                      : null
                 }
-              />
-
-              <StatCard
-                color="#D8F2CD"
-                label="Free Windows"
-                value={upcomingBlocks.length}
-                unit={isViewingToday ? "left today" : "today"}
-                sub={`${durationLabel(totalFreeMinutes)} total`}
-              />
-
-              <StatCard
-                color="#E6DDFC"
-                label="Longest Window"
-                value={longestBlock ? durationLabel(longestBlock.duration).split(" ")[0] : "–"}
-                unit={longestBlock ? durationLabel(longestBlock.duration).split(" ")[1] : ""}
-                sub={longestBlock ? `Starts ${minutesToLabel(longestBlock.start)}` : "None left"}
               />
             </div>
 
-            <MeetupCard
-              block={heroBlock}
-              isToday={isViewingToday}
-              dayLabel={selectedDay}
+            <DayTimeline
+              people={[primaryPerson, secondaryPerson]}
+              day={selectedDay}
+              blocks={mutualBlocks}
+              nowMin={isViewingToday ? nowMin : null}
             />
           </div>
         )}
@@ -400,7 +344,7 @@ export default function App() {
             ) : (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between px-2 mb-2">
-                  <h3 className="font-serif text-2xl text-emerald-950 flex items-center gap-3">
+                  <h3 className="text-[20px] font-bold tracking-[-0.01em] text-ink flex items-center gap-3">
                     {cuimsData?.profile?.name && cuimsData.profile.name !== 'Unknown' ? `${cuimsData.profile.name.split(' ')[0]}'s Attendance` : 'Your Attendance'}
                     <button 
                       onClick={() => setShowFilter(!showFilter)}
@@ -421,7 +365,7 @@ export default function App() {
                 </div>
 
                 {BACKGROUND_ALERTS && !alertsOn && (
-                  <div className="flex items-center justify-between gap-3 comic-card px-4 py-3">
+                  <div className="flex items-center justify-between gap-3 card px-4 py-3">
                     <p className="text-[11px] font-medium leading-snug text-emerald-950/70">
                       {pushSupported()
                         ? 'Get a notification when attendance is marked. Our server keeps your password in memory to check for you.'
@@ -431,7 +375,7 @@ export default function App() {
                       <button
                         onClick={handleEnableAlerts}
                         disabled={alertsBusy}
-                        className="press shrink-0 rounded-full bg-[#E04436] px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                        className="press shrink-0 rounded-full bg-[#1F5EFF] px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
                       >
                         {alertsBusy ? 'Turning on...' : 'Turn on'}
                       </button>
@@ -478,8 +422,7 @@ export default function App() {
                       );
                     })
                   ) : (
-                    <div className="animate-fade-up comic-card p-8 flex flex-col items-center justify-center text-center">
-                      <div className="mb-3"><SleepyBeagle /></div>
+                    <div className="animate-fade-up card p-8 flex flex-col items-center justify-center text-center">
                       <p className="text-sm text-emerald-950/70 font-medium">
                         {cuimsData.attendance.error
                           ? "The university portal didn't send your attendance. Reopen the app later to try again."
@@ -488,8 +431,7 @@ export default function App() {
                     </div>
                   )
                 ) : (
-                  <div className="animate-fade-up comic-card p-8 flex flex-col items-center justify-center text-center">
-                    <div className="mb-3"><SleepyBeagle /></div>
+                  <div className="animate-fade-up card p-8 flex flex-col items-center justify-center text-center">
                     <p className="text-sm text-emerald-950/60 font-medium">
                       Attendance data is currently unavailable. The university portal might be down or updating.
                     </p>
@@ -507,7 +449,7 @@ export default function App() {
             ) : (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between px-2 mb-2">
-                  <h3 className="font-serif text-2xl text-emerald-950">
+                  <h3 className="text-[20px] font-bold tracking-[-0.01em] text-ink">
                     Your Marks
                   </h3>
                   <button 
@@ -518,7 +460,22 @@ export default function App() {
                   </button>
                 </div>
                 
-                {cuimsData?.results?.semesters?.length > 0 ? <ResultsCard results={cuimsData.results} /> : <CgpaCard />}
+                {cuimsData?.results?.semesters?.length > 0 ? <ResultsCard results={cuimsData.results} /> : (
+                  <>
+                    <section className="card p-5">
+                      <h3 className="text-[17px] font-semibold text-ink">Your results haven't loaded yet</h3>
+                      <p className="mt-1 text-[15px] leading-snug text-ink-soft">CGPA, SGPA and grades come straight from the university portal.</p>
+                      <button
+                        onClick={handleLoadResults}
+                        disabled={loadingResults}
+                        className="press mt-4 h-11 w-full rounded-xl bg-accent text-[15px] font-semibold text-white disabled:opacity-60"
+                      >
+                        {loadingResults ? "Loading, this can take a minute" : "Load my results"}
+                      </button>
+                    </section>
+                    <CgpaCard />
+                  </>
+                )}
 
                 {cuimsData?.marks?.sessions?.length > 1 && (
                   <div className="flex overflow-x-auto gap-2 px-1 pb-2 no-scrollbar">
@@ -526,7 +483,7 @@ export default function App() {
                       <button
                         key={sess.value}
                         onClick={() => setActiveSession(sess.value)}
-                        className={`whitespace-nowrap rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
+                        className={`whitespace-nowrap rounded-full px-4 py-2 text-[14px] font-medium transition-all ${
                           activeSession === sess.value
                             ? "bg-emerald-950 text-white"
                             : "bg-white text-emerald-950/70 ring-1 ring-emerald-950/15"
@@ -547,8 +504,7 @@ export default function App() {
                     ))}
                   </>
                 ) : (
-                  <div className="animate-fade-up comic-card p-8 flex flex-col items-center justify-center text-center">
-                    <div className="mb-3"><SleepyBeagle /></div>
+                  <div className="animate-fade-up card p-8 flex flex-col items-center justify-center text-center">
                     <p className="text-sm text-emerald-950/60 font-medium">No marks from the university portal yet.</p>
                   </div>
                 )}

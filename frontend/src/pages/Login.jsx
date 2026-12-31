@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { API_BASE_URL } from '../config';
-import BeagleScene from '../components/BeagleScene.jsx';
+import { readJson, SERVER_DOWN } from '../utils/api';
 
 export default function Login({ onLoginSuccess }) {
   const [uid, setUid] = useState('');
@@ -27,7 +27,7 @@ export default function Login({ onLoginSuccess }) {
         body: JSON.stringify({ uid: uid.trim(), password }),
       });
 
-      const result = await response.json();
+      const result = await readJson(response);
 
       if (!response.ok || !result.success) {
         throw new Error(result.error || 'Login failed');
@@ -38,7 +38,7 @@ export default function Login({ onLoginSuccess }) {
 
       onLoginSuccess(result.token, result.data, uid.trim(), password);
     } catch (err) {
-      setError(err.message || 'Something went wrong. Please try again.');
+      setError((err instanceof TypeError ? SERVER_DOWN : err.message) || 'Something went wrong. Please try again.');
       setLoading(false);
       setStatus('');
     }
@@ -46,13 +46,10 @@ export default function Login({ onLoginSuccess }) {
 
   return (
     <div className="flex flex-col items-center justify-center py-4 h-full min-h-[50vh] animate-fade-up w-full">
-      <div className="relative w-full max-w-[320px] comic-card overflow-hidden p-6">
-        <div className="-mx-6 -mt-6 mb-5 h-44 overflow-hidden border-b-[1.5px] border-emerald-950">
-          <BeagleScene busy={loading} hour={new Date().getHours()} className="h-full" />
-        </div>
+      <div className="relative w-full max-w-[320px] card overflow-hidden p-6">
 
         <div className="relative z-10 flex flex-col">
-          <p className="mb-5 text-center font-serif text-2xl leading-snug text-emerald-950">
+          <p className="mb-5 text-center text-[22px] font-bold tracking-[-0.02em] leading-snug text-emerald-950">
             Ready to see your latest attendance and marks?
           </p>
 
@@ -68,7 +65,7 @@ export default function Login({ onLoginSuccess }) {
               }}
               disabled={loading}
               autoComplete="username"
-              className="w-full rounded-md bg-emerald-900/5 px-4 py-3.5 text-sm font-semibold text-emerald-950 placeholder-emerald-950/55 outline-none transition-all focus:ring-2 focus:ring-[#3E9BCB]"
+              className="w-full rounded-xl bg-emerald-900/5 px-4 py-3.5 text-sm font-semibold text-emerald-950 placeholder-emerald-950/55 outline-none transition-all focus:ring-2 focus:ring-[#1F5EFF]"
             />
 
             <input
@@ -82,7 +79,7 @@ export default function Login({ onLoginSuccess }) {
               }}
               disabled={loading}
               autoComplete="current-password"
-              className="w-full rounded-md bg-emerald-900/5 px-4 py-3.5 text-sm font-semibold text-emerald-950 placeholder-emerald-950/55 outline-none transition-all focus:ring-2 focus:ring-[#3E9BCB]"
+              className="w-full rounded-xl bg-emerald-900/5 px-4 py-3.5 text-sm font-semibold text-emerald-950 placeholder-emerald-950/55 outline-none transition-all focus:ring-2 focus:ring-[#1F5EFF]"
             />
 
             {error && <p className="text-[11px] text-rose-700 text-center font-bold mt-1 bg-white/50 py-2 rounded-xl backdrop-blur-sm">{error}</p>}
@@ -90,14 +87,14 @@ export default function Login({ onLoginSuccess }) {
             <button
               type="submit"
               disabled={loading}
-              className="mt-2 w-full rounded-md bg-[#E04436] px-4 py-3.5 text-sm font-bold tracking-wide text-white hover:bg-[#C22F2A] active:scale-95 transition-all disabled:opacity-50 disabled:scale-100 disabled:cursor-not-allowed backdrop-blur-sm"
+              className="mt-2 w-full rounded-xl bg-[#1F5EFF] px-4 py-3.5 text-sm font-semibold text-white hover:bg-[#1A4FD8] active:scale-95 transition-all disabled:opacity-50 disabled:scale-100 disabled:cursor-not-allowed backdrop-blur-sm"
             >
               {loading ? 'Please wait...' : 'Sign In'}
             </button>
           </form>
 
           {status && (
-            <p className="mt-6 text-[11px] text-center text-emerald-950/70 animate-pulse font-bold tracking-wide uppercase">
+            <p className="mt-6 text-[11px] text-center text-emerald-950/70 animate-pulse font-bold tracking-wide ">
               {status}
             </p>
           )}

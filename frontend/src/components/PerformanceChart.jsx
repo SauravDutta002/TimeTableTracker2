@@ -106,25 +106,20 @@ export default function PerformanceChart({ sessionData }) {
   const cy = 120;
 
   return (
-    <div className="animate-fade-up comic-card p-6 mb-4 flex flex-col items-center relative overflow-hidden">
-      {/* Decorative background glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 bg-emerald-400/10 rounded-full blur-3xl pointer-events-none"></div>
+    <div className="animate-fade-up card p-5 flex flex-col items-center relative overflow-hidden">
 
       <div className="w-full flex items-center justify-between mb-4 relative z-10">
-        <h3 className="font-serif text-2xl text-emerald-950">
-          Performance Radar
+        <h3 className="text-[17px] font-semibold text-emerald-950">
+          Performance
         </h3>
-        <div className="flex gap-2">
-           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500/80 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.6)]"></span>
-        </div>
       </div>
       
       <div className="relative w-[240px] h-[240px] z-10">
         <svg viewBox="0 0 240 240" className="w-full h-full drop-shadow-sm overflow-visible">
           <defs>
             <radialGradient id="radarFill" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="rgba(16, 185, 129, 0.45)" />
-              <stop offset="100%" stopColor="rgba(16, 185, 129, 0.15)" />
+              <stop offset="0%" stopColor="rgba(31, 94, 255, 0.45)" />
+              <stop offset="100%" stopColor="rgba(31, 94, 255, 0.15)" />
             </radialGradient>
             <filter id="radarGlow" x="-20%" y="-20%" width="140%" height="140%">
               <feGaussianBlur stdDeviation="3.5" result="blur" />
@@ -176,10 +171,9 @@ export default function PerformanceChart({ sessionData }) {
               return `${pos.x},${pos.y}`;
             }).join(" ")}
             fill="url(#radarFill)"
-            stroke="#10b981"
+            stroke="#1F5EFF"
             strokeWidth="2.5"
             strokeLinejoin="round"
-            filter="url(#radarGlow)"
             className="transition-all duration-1000 ease-out origin-center"
             style={{ transformOrigin: `${cx}px ${cy}px` }}
           />
