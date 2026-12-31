@@ -14,12 +14,13 @@ export function diffCuimsData(oldData, newData) {
   const newSubjects = newData.attendance?.subjects || [];
 
   newSubjects.forEach((newSubj) => {
-    // Find the corresponding subject in old data by Title or EncryptCode
+    // Find the corresponding subject in old data by Title
     const oldSubj = oldSubjects.find(
-      (s) => s.EncryptCode === newSubj.EncryptCode || s.Title === newSubj.Title
+      (s) => s.Title === newSubj.Title
     );
 
-    if (oldSubj) {
+    // Percent-only fallback data has null counts, so it can't be compared
+    if (oldSubj && oldSubj.Total_Delv != null && newSubj.Total_Delv != null) {
       const oldDelv = parseInt(oldSubj.Total_Delv) || 0;
       const oldAttd = parseInt(oldSubj.Total_Attd) || 0;
       const newDelv = parseInt(newSubj.Total_Delv) || 0;
@@ -28,16 +29,20 @@ export function diffCuimsData(oldData, newData) {
       const delvDiff = newDelv - oldDelv;
       const attdDiff = newAttd - oldAttd;
 
+      // Same tag as the server's push, so the same update never shows twice
+      const tag = `att-${newSubj.Title}-${newDelv}`;
       if (delvDiff > 0) {
         if (attdDiff > 0) {
           notifications.push({
             title: "ATTENDANCE UPDATE",
-            body: `Marked Present ✅\n${newSubj.Title}`
+            body: `Marked Present ✅\n${newSubj.Title}`,
+            tag
           });
         } else {
           notifications.push({
             title: "ATTENDANCE UPDATE",
-            body: `Marked Absent ❌\n${newSubj.Title}`
+            body: `Marked Absent ❌\n${newSubj.Title}`,
+            tag
           });
         }
       }

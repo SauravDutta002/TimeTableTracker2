@@ -5,6 +5,20 @@ import { diffCuimsData } from '../utils/diffing';
 // Never replace the last good data with an empty fetch; keep showing the previous attendance.
 const hasAttendance = (data) => !!(data && data.attendance && data.attendance.subjects && data.attendance.subjects.length > 0);
 
+function notifyChanges(oldData, newData) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  diffCuimsData(oldData, newData).forEach((notif) => {
+    const options = { body: notif.body, tag: notif.tag, icon: '/icons/icon-192.png' };
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.ready
+        .then((registration) => registration.showNotification(notif.title, options))
+        .catch(() => {});
+    } else {
+      new Notification(notif.title, options);
+    }
+  });
+}
+
 // After a failed auto-login, wait before trying again so the account isn't hammered.
 const LOGIN_COOLDOWN_MS = 10 * 60 * 1000;
 
@@ -40,26 +54,7 @@ export default function useDataSync(cuimsToken, cuimsData, setCuimsData, setCuim
           newData.attendance.fullStale = true;
         }
 
-        // Compare with old data
-        if (cuimsData) {
-          const notifications = diffCuimsData(cuimsData, newData);
-          
-          if (notifications.length > 0 && Notification.permission === 'granted') {
-            notifications.forEach((notif) => {
-              const options = {
-                body: notif.body,
-                icon: '/icons/icon-192.png',
-              };
-              if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.ready.then(registration => {
-                  registration.showNotification(notif.title, options);
-                }).catch(() => new Notification(notif.title, options));
-              } else {
-                new Notification(notif.title, options);
-              }
-            });
-          }
-        }
+        notifyChanges(cuimsData, newData);
 
         localStorage.setItem("cuims_data", JSON.stringify(newData));
         setCuimsData(newData);
@@ -91,6 +86,7 @@ export default function useDataSync(cuimsToken, cuimsData, setCuimsData, setCuim
                 if (onError) onError('Could not load attendance. Showing saved data');
                 return;
               }
+              notifyChanges(cuimsData, loginRes.data);
               localStorage.setItem("cuims_data", JSON.stringify(loginRes.data));
               if (setCuimsToken) setCuimsToken(loginRes.token);
               setCuimsData(loginRes.data);

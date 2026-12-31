@@ -3,6 +3,7 @@ const cors = require('cors');
 const authRoutes = require('./routes/auth');
 const { router: dataRoutes, requireSession } = require('./routes/data');
 const { initWorker } = require('./cuims/captcha');
+const push = require('./push');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -33,6 +34,7 @@ async function start() {
 
   app.listen(PORT, () => {
     console.log(`[Server] CUIMS API running on http://localhost:${PORT}`);
+    push.start();
   });
 }
 

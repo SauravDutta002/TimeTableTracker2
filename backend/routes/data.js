@@ -1,5 +1,6 @@
 const express = require('express');
 const { fetchAllData } = require('../cuims/scraper');
+const push = require('../push');
 
 const router = express.Router();
 
@@ -18,13 +19,28 @@ function requireSession(sessions) {
   };
 }
 
+/** Push notification setup: public key, then register this device. */
+router.get('/push/key', (req, res) => res.json({ success: true, key: push.publicKey }));
+
+router.post('/push/subscribe', (req, res) => {
+  const { subscription, password } = req.body;
+  if (typeof password !== 'string' || !password || !push.isValidSubscription(subscription)) {
+    return res.status(400).json({ success: false, error: 'Invalid subscription' });
+  }
+  push.subscribe(req.session, password, subscription);
+  res.json({ success: true });
+});
+
 /**
  * GET /api/refresh
  * Re-fetches all data from CUIMS using the stored session.
  */
 router.get('/refresh', async (req, res) => {
   try {
-    const data = await fetchAllData(req.session.cuimsSession);
+    let data = await fetchAllData(req.session.cuimsSession);
+    if (data.attendance.error === 'SESSION_EXPIRED' && (await push.renewFor(req.session))) {
+      data = await fetchAllData(req.session.cuimsSession);
+    }
 
     // Only an expired session should make the client log in again.
     // Never overwrite good cached data with a failed fetch.

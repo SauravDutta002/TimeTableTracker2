@@ -31,6 +31,7 @@ import MarksCard from "./components/MarksCard.jsx";
 import PerformanceChart from "./components/PerformanceChart.jsx";
 import { parvaazGreeting, simpleGreeting } from "./data/greetings.js";
 import useDataSync from "./hooks/useDataSync.js";
+import { enablePush, pushEnabled, pushSupported, serverLogout } from "./utils/push.js";
 import { HiOutlineAdjustmentsHorizontal, HiOutlineMinus, HiOutlinePlus } from 'react-icons/hi2';
 
 const REAL_TODAY = todayKey();
@@ -89,6 +90,39 @@ export default function App() {
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
   useDataSync(cuimsToken, cuimsData, setCuimsData, setCuimsToken, handleDataUpdated, handleSyncError);
+
+  const [alertsOn, setAlertsOn] = useState(pushEnabled);
+  const [alertsBusy, setAlertsBusy] = useState(false);
+
+  // Re-register after each new login, and on launch in case the server restarted
+  useEffect(() => {
+    if (cuimsToken && pushEnabled()) {
+      enablePush(cuimsToken).catch((err) => console.log('[Push]', err.message));
+    }
+  }, [cuimsToken]);
+
+  const handleEnableAlerts = async () => {
+    setAlertsBusy(true);
+    try {
+      await enablePush(cuimsToken);
+      setAlertsOn(true);
+      showToast('Attendance alerts are on', false);
+    } catch (err) {
+      showToast(err.message, true);
+    } finally {
+      setAlertsBusy(false);
+    }
+  };
+
+  const handleLogout = () => {
+    serverLogout(cuimsToken);
+    localStorage.removeItem("cuims_token");
+    localStorage.removeItem("cuims_data");
+    localStorage.removeItem("cuims_creds");
+    setAlertsOn(false);
+    setCuimsToken(null);
+    setCuimsData(null);
+  };
 
   const handleCuimsLogin = (token, data, uid, password) => {
     localStorage.setItem("cuims_token", token);
@@ -381,18 +415,31 @@ export default function App() {
                     </button>
                   </h3>
                   <button 
-                    onClick={() => {
-                      localStorage.removeItem("cuims_token");
-                      localStorage.removeItem("cuims_data");
-                      localStorage.removeItem("cuims_creds");
-                      setCuimsToken(null);
-                      setCuimsData(null);
-                    }}
+                    onClick={handleLogout}
                     className="text-xs font-medium text-emerald-700/60 hover:text-emerald-700 transition-colors"
                   >
                     Logout
                   </button>
                 </div>
+
+                {!alertsOn && (
+                  <div className="flex items-center justify-between gap-3 rounded-[20px] bg-white/60 px-4 py-3 ring-1 ring-emerald-900/10 shadow-sm">
+                    <p className="text-[11px] font-medium leading-snug text-emerald-950/70">
+                      {pushSupported()
+                        ? 'Get a notification when attendance is marked. Our server keeps your password in memory to check for you.'
+                        : 'To get attendance notifications, add this app to your Home Screen and open it from there.'}
+                    </p>
+                    {pushSupported() && (
+                      <button
+                        onClick={handleEnableAlerts}
+                        disabled={alertsBusy}
+                        className="shrink-0 rounded-full bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                      >
+                        {alertsBusy ? 'Turning on...' : 'Turn on'}
+                      </button>
+                    )}
+                  </div>
+                )}
 
                 {showFilter && (
                   <div className="flex flex-col gap-3 bg-white/60 rounded-[20px] px-4 py-4 mb-1 ring-1 ring-emerald-900/10 shadow-sm backdrop-blur-md animate-fade-up">
@@ -462,13 +509,7 @@ export default function App() {
                     Your Marks
                   </h3>
                   <button 
-                    onClick={() => {
-                      localStorage.removeItem("cuims_token");
-                      localStorage.removeItem("cuims_data");
-                      localStorage.removeItem("cuims_creds");
-                      setCuimsToken(null);
-                      setCuimsData(null);
-                    }}
+                    onClick={handleLogout}
                     className="text-xs font-medium text-emerald-700/60 hover:text-emerald-700 transition-colors"
                   >
                     Logout
