@@ -11,7 +11,7 @@ export default function AlertsCard({ on, busy, supported, onToggle }) {
       <div className="min-w-0 flex-1">
         <p className="text-[15px] font-semibold text-ink">{on ? "Attendance alerts are on" : "Attendance alerts"}</p>
         <p className="mt-0.5 text-[14px] leading-snug text-ink-soft">
-          {!supported ? "Add this app to your Home Screen and open it from there to get alerts" : on ? "Checked every 15 minutes, Mon to Sat" : "Know when you're marked present or absent"}
+          {!supported ? "Add this app to your Home Screen and open it from there to get alerts" : on ? "Checked every 2 minutes in college hours" : "Know when you're marked present or absent"}
         </p>
       </div>
       {supported && (

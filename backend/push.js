@@ -8,7 +8,10 @@ const { readSummary } = require('./cuims/scraper');
  * loads, so they never affect the university website. Everything lives in memory;
  * after a restart each phone registers again the next time the app is opened.
  */
-const POLL_MS = Number(process.env.ALERT_POLL_MS) || 15 * 60 * 1000;
+const MINUTE = 60 * 1000;
+const CLASS_HOURS_MS = 2 * MINUTE; // One small request per student each time
+const OTHER_HOURS_MS = 10 * MINUTE;
+const SLOWEST_MS = 30 * MINUTE;
 const KEEP_AWAKE_MS = 10 * 60 * 1000;
 const MAX_WATCHERS = 200;
 const MAX_DEVICES = 5;
@@ -53,7 +56,7 @@ async function subscribe({ reportId, sessionId }, sub, welcome) {
   if (w.subs.size >= MAX_DEVICES) w.subs.delete(w.subs.keys().next().value);
   w.subs.set(sub.endpoint, sub);
   if (welcome) {
-    await send(w, { title: 'Attendance alerts are on', body: "You'll hear when a class is marked, within about 15 minutes", tag: 'alerts-on' }, [sub]);
+    await send(w, { title: 'Attendance alerts are on', body: "You'll hear when a class is marked, usually within 2 minutes", tag: 'alerts-on' }, [sub]);
   }
   return true;
 }
@@ -120,24 +123,39 @@ async function check(w) {
   for (const update of updates) await send(w, update);
 }
 
-/** Mon-Sat, 9:00-21:00 India time */
-function isCollegeTime(ms = Date.now()) {
-  const ist = new Date(ms + 5.5 * 60 * 60 * 1000);
-  return ist.getUTCDay() !== 0 && ist.getUTCHours() >= 9 && ist.getUTCHours() < 21;
+/** Mon-Sat between two hours, India time */
+function isBetween(from, to, ms = Date.now()) {
+  const ist = new Date(ms + 5.5 * 60 * MINUTE);
+  return ist.getUTCDay() !== 0 && ist.getUTCHours() >= from && ist.getUTCHours() < to;
+}
+const isCollegeTime = (ms) => isBetween(9, 21, ms);
+
+/** Time until the next check: short in class hours, doubling while the university doesn't answer. */
+function nextDelay(failures, ms) {
+  const base = isBetween(9, 18, ms) ? CLASS_HOURS_MS : OTHER_HOURS_MS;
+  return Math.min(base * 2 ** failures, SLOWEST_MS);
 }
 
+/** Returns false if the university didn't answer, and leaves the other students for the next round. */
 async function checkAll() {
   for (const w of [...watchers.values()]) {
-    await check(w).catch((err) => console.log('[Alerts] Check failed:', err.message));
+    try {
+      await check(w);
+    } catch (err) {
+      console.log('[Alerts] Check failed:', err.message);
+      return false;
+    }
   }
+  return true;
 }
 
 function start() {
+  let failures = 0;
   const loop = async () => {
-    if (isCollegeTime()) await checkAll();
-    setTimeout(loop, POLL_MS);
+    if (isCollegeTime()) failures = (await checkAll()) ? 0 : failures + 1;
+    setTimeout(loop, nextDelay(failures));
   };
-  setTimeout(loop, POLL_MS);
+  setTimeout(loop, nextDelay(0));
 
   // A free Render server sleeps without visitors and would forget the devices
   if (process.env.RENDER_EXTERNAL_URL) {
@@ -147,4 +165,4 @@ function start() {
   }
 }
 
-module.exports = { publicKey: vapid.publicKey, isValidSubscription, subscribe, unsubscribe, start, _test: { watchers, checkAll, diffAttendance, isCollegeTime } };
+module.exports = { publicKey: vapid.publicKey, isValidSubscription, subscribe, unsubscribe, start, _test: { watchers, checkAll, diffAttendance, isCollegeTime, nextDelay } };
