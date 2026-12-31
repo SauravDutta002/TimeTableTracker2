@@ -3,10 +3,10 @@ import { DAYS } from "../data/timetable.js";
 export default function DaySelector({ selectedDay, todayKey, onSelect }) {
   const index = DAYS.indexOf(selectedDay);
   return (
-    <div className="relative flex rounded-2xl bg-ink/[0.06] p-1">
+    <div className="relative flex rounded-[20px] bg-white p-1.5 shadow-[0_6px_20px_rgb(31_60_140/0.10)]">
       <div
-        className="absolute bottom-1 left-1 top-1 rounded-xl bg-white shadow-[0_1px_3px_rgb(20_23_31/0.14)] transition-transform duration-300 ease-out"
-        style={{ width: `calc((100% - 8px) / ${DAYS.length})`, transform: `translateX(${index * 100}%)` }}
+        className="spring absolute bottom-1.5 left-1.5 top-1.5 rounded-[14px] bg-accent transition-transform duration-500"
+        style={{ width: `calc((100% - 12px) / ${DAYS.length})`, transform: `translateX(${index * 100}%)` }}
       />
       {DAYS.map((day) => (
         <button
@@ -14,10 +14,10 @@ export default function DaySelector({ selectedDay, todayKey, onSelect }) {
           onClick={() => onSelect(day)}
           aria-pressed={day === selectedDay}
           aria-label={day === todayKey ? `${day}, today` : day}
-          className={`relative h-10 flex-1 text-[14px] ${day === selectedDay ? "font-semibold text-ink" : "font-medium text-ink-soft"}`}
+          className={`relative h-11 flex-1 text-[15px] font-semibold transition-colors duration-300 ${day === selectedDay ? "text-white" : "text-ink-soft"}`}
         >
           {day}
-          {day === todayKey && <span className="absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-accent" />}
+          {day === todayKey && <span className={`absolute bottom-1 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full ${day === selectedDay ? "bg-[#FFD84D]" : "bg-accent"}`} />}
         </button>
       ))}
     </div>

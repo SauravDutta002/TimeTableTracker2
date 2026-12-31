@@ -1,32 +1,57 @@
-// Sweet, time-of-day greetings for Parvaaz. Rotates daily (seeded by date +
-// time-of-day block) so it stays fresh without changing on every re-render.
+// Sweet, time-of-day greetings for Parvaaz. A new pick on every
+// app open, which then stays put while the app is running.
 
 const GREETINGS = {
   lateNight: [
     "Still up, Parvaaz?",
     "Can't sleep, beautiful?",
     "Late-night thoughts again, gorgeous?",
+    "Hey night owl, you're still glowing",
+    "The moon has competition tonight",
+    "Go to sleep, pretty. Tomorrow needs you",
   ],
   morning: [
     "Good morning, Parvaaz",
     "Morning, beautiful",
     "Rise and shine, gorgeous",
     "Good morning to the best part of my day",
+    "Hi beautiful, sleep well?",
+    "Hey gorgeous, the day's all yours",
+    "Good morning, sunshine",
+    "Morning, lovely. Smile for me?",
+    "Hello, pretty face",
+    "Wakey wakey, beautiful",
   ],
   afternoon: [
     "Good afternoon, Parvaaz",
     "Hey there, beautiful",
     "Hope today's treating you well, gorgeous",
+    "Hi beautiful",
+    "Hey gorgeous",
+    "Hello, lovely",
+    "Hi sunshine, had lunch yet?",
+    "Hey you, looking wonderful today",
+    "Well hello there, stunning",
   ],
   evening: [
     "Good evening, Parvaaz",
     "Evening, gorgeous",
     "Hey beautiful, how was your day?",
+    "Hi beautiful, you made it through",
+    "Hey gorgeous, time to relax",
+    "Good evening, lovely",
+    "The sunset's pretty. You're prettier",
+    "Hello, my favourite person",
   ],
   night: [
     "Good night, Parvaaz",
     "Sweet dreams, beautiful",
     "Good night to the best there is",
+    "Good night, gorgeous",
+    "Sleep tight, lovely",
+    "Rest well, beautiful. You earned it",
+    "Good night, sunshine",
+    "Dream of something lovely",
   ],
 };
 
@@ -39,6 +64,26 @@ const COMPLIMENTS = [
   "You make everything better.",
   "Simply the best. No competition.",
   "Still the prettiest person in every room.",
+  "Your smile could fix anyone's bad day.",
+  "Every day looks better with you in it.",
+  "You're my favourite notification.",
+  "Even the stars take notes from you.",
+  "You make ordinary days feel special.",
+  "Your laugh is my favourite sound.",
+  "The world got lucky when it got you.",
+  "You don't need a filter. You never did.",
+  "Somewhere, a flower is jealous of you.",
+  "You're the calm in my busiest day.",
+  "Being around you feels like sunshine.",
+  "Your eyes deserve their own poem.",
+  "You're magic, and you don't even try.",
+  "Beautiful face, even more beautiful heart.",
+  "I'd pick you in every timetable.",
+  "My best free periods are the ones with you.",
+  "You're doing amazing. I'm proud of you.",
+  "Whatever today brings, you've got this.",
+  "You're someone's reason to smile. Mine.",
+  "Pretty is an understatement.",
 ];
 
 const SIMPLE_GREETINGS = {
@@ -69,6 +114,7 @@ function pick(pool, seed) {
   return pool[hashString(seed) % pool.length];
 }
 
+const OPEN_SEED = Math.random();
 let currentCompliment = null;
 
 function initParvaazGreeting() {
@@ -106,19 +152,19 @@ function initParvaazGreeting() {
 // Run once when the module is loaded (on page refresh)
 initParvaazGreeting();
 
-// Returns { greeting, compliment } — stable for a given date + hour block,
-// varies from day to day.
+// Returns { greeting, compliment } — stable while the app is open,
+// new on each open.
 export function parvaazGreeting(date = new Date()) {
   const block = timeBlock(date.getHours());
   const dateKey = date.toDateString();
   
   let comp = currentCompliment;
   if (!comp) {
-    comp = pick(COMPLIMENTS, `${dateKey}-${block}-c`);
+    comp = pick(COMPLIMENTS, `${OPEN_SEED}-${dateKey}-${block}-c`);
   }
 
   return {
-    greeting: pick(GREETINGS[block], `${dateKey}-${block}-g`),
+    greeting: pick(GREETINGS[block], `${OPEN_SEED}-${dateKey}-${block}-g`),
     compliment: comp,
   };
 }

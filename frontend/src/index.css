@@ -3,10 +3,10 @@
 
 @theme {
   --font-sans: "Figtree", -apple-system, "Segoe UI", system-ui, sans-serif;
-  --color-page: #F4F5F7;
+  --color-page: #F1F5FD;
   --color-ink: #14171F;
   --color-ink-soft: #5D6472;
-  --color-line: #E7E9ED;
+  --color-line: #E4E9F4;
   --color-accent: #1F5EFF;
   --color-accent-soft: #EAF0FF;
   /* Older components still name their text colour this way */
@@ -22,7 +22,7 @@ body,
 
 body {
   margin: 0;
-  background: #F4F5F7;
+  background: #F1F5FD;
   color: #14171F;
   font-family: "Figtree", -apple-system, "Segoe UI", system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -53,8 +53,8 @@ body {
 @layer components {
   .card {
     background-color: #fff;
-    border-radius: 20px;
-    box-shadow: 0 1px 2px rgb(20 23 31 / 0.05);
+    border-radius: 24px;
+    box-shadow: 0 4px 16px rgb(31 60 140 / 0.06);
   }
 }
 
@@ -105,6 +105,38 @@ body {
 
 @keyframes grow-in { from { opacity: 0; transform: scaleX(0.4); } }
 .grow-in { transform-origin: left; animation: grow-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+
+/* A small overshoot, shared by everything that slides or pops */
+.spring { transition-timing-function: cubic-bezier(0.34, 1.45, 0.5, 1); }
+
+@keyframes spring-in { from { opacity: 0; transform: scale(0.88); } }
+.spring-in { animation: spring-in 0.45s cubic-bezier(0.34, 1.45, 0.5, 1) backwards; }
+
+@keyframes slide-in { from { opacity: 0; transform: translateX(24px); } }
+.slide-in { animation: slide-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+
+@keyframes sky-rise { from { opacity: 0; transform: translateY(70px); } }
+.sky-rise { animation: sky-rise 1.1s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+
+@keyframes sun-glow { from { opacity: 0.45; transform: scale(0.9); } to { opacity: 0.8; transform: scale(1.1); } }
+.sun-glow { animation: sun-glow 3.5s ease-in-out infinite alternate; }
+
+@keyframes drift { from { transform: translateX(-14px); } to { transform: translateX(22px); } }
+.drift { animation: drift 16s ease-in-out infinite alternate; }
+
+@keyframes twinkle { 50% { opacity: 0.2; } }
+.twinkle { animation: twinkle 3.5s ease-in-out infinite; }
+
+@keyframes live-dot { to { box-shadow: 0 0 0 8px rgb(124 245 168 / 0); } }
+.live-dot { box-shadow: 0 0 0 0 rgb(124 245 168 / 0.7); animation: live-dot 1.8s ease-out infinite; }
+
+@keyframes free-glow { 50% { background-color: #C9F7DA; } }
+.free-glow { animation: free-glow 3s ease-in-out infinite; }
+
+@keyframes radar-grow { from { opacity: 0; transform: scale(0); } }
+.radar-grow { animation: radar-grow 0.8s cubic-bezier(0.34, 1.3, 0.5, 1) backwards; }
+.radar-dot { transform-box: fill-box; transform-origin: center; transition: r 0.2s ease; animation: spring-in 0.4s cubic-bezier(0.34, 1.45, 0.5, 1) backwards; }
+g:focus-visible > circle:first-child { stroke: #1F5EFF; stroke-width: 2; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

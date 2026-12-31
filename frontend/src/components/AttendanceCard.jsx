@@ -56,17 +56,21 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
   const circumference = 2 * Math.PI * radius;
   const offset = circumference - (percentage / 100) * circumference;
 
-  let colorClass = 'text-emerald-500';
+  let colorClass = 'text-emerald-800';
+  let cardColor = '#E3F9EB';
   let strokeClass = 'stroke-emerald-500';
   
   if (noClassesYet) {
     colorClass = 'text-emerald-950/40';
     strokeClass = 'stroke-transparent';
+    cardColor = '#FFFFFF';
   } else if (percentage < 75) {
-    colorClass = 'text-rose-500';
+    colorClass = 'text-rose-800';
+    cardColor = '#FFE6E6';
     strokeClass = 'stroke-rose-500';
   } else if (percentage < 90) {
-    colorClass = 'text-amber-500';
+    colorClass = 'text-amber-900';
+    cardColor = '#FFF1CC';
     strokeClass = 'stroke-amber-500';
   }
 
@@ -101,34 +105,34 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
   return (
     <div 
       className={`animate-fade-up card  overflow-hidden transition-all duration-300 `}
-      style={{ animationDelay: `${delay}ms` }}
+      style={{ animationDelay: `${delay}ms`, backgroundColor: cardColor }}
     >
       <div 
         className="p-4 flex items-center gap-4 cursor-pointer select-none"
         onClick={() => setIsExpanded(!isExpanded)}
       >
-        <div className="relative shrink-0 flex items-center justify-center h-14 w-14">
+        <div className="relative shrink-0 flex items-center justify-center h-16 w-16">
           <svg viewBox="0 0 56 56" className="absolute inset-0 -rotate-90">
             <circle 
               className="stroke-emerald-900/10 fill-none" 
-              cx="28" cy="28" r={radius} strokeWidth="4" 
+              cx="28" cy="28" r={radius} strokeWidth="6" 
             />
             <circle
               className={`fill-none transition-all duration-1000 ease-out ${strokeClass}`}
               cx="28"
               cy="28"
               r={radius}
-              strokeWidth="4"
+              strokeWidth="6"
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={offset}
             />
           </svg>
-          <span className={`text-[12px] font-semibold tabular-nums ${colorClass}`}>{displayPercentage}</span>
+          <span className={`text-[13px] font-bold tabular-nums ${colorClass}`}>{displayPercentage}</span>
         </div>
         
         <div className="flex-1 min-w-0">
-          <h3 className="text-[16px] font-semibold leading-snug text-ink mb-1" title={subject.Title}>
+          <h3 className="text-[16px] font-bold leading-snug text-ink mb-1" title={subject.Title}>
             {subject.Title}
           </h3>
           <div className="flex flex-wrap gap-x-3 text-[14px] text-ink-soft mb-1.5">

@@ -15,6 +15,7 @@ import {
 } from "./utils/schedule.js";
 
 import DaySelector from "./components/DaySelector.jsx";
+import SkyHeader from "./components/SkyHeader.jsx";
 import HeroStatus from "./components/HeroStatus.jsx";
 import StatCard from "./components/StatCard.jsx";
 import DayTimeline from "./components/DayTimeline.jsx";
@@ -34,7 +35,7 @@ import { parvaazGreeting, simpleGreeting } from "./data/greetings.js";
 import useDataSync from "./hooks/useDataSync.js";
 import { BACKGROUND_ALERTS } from "./config.js";
 import { enablePush, pushEnabled, pushSupported, serverLogout } from "./utils/push.js";
-import { HiOutlineAdjustmentsHorizontal, HiOutlineMinus, HiOutlinePlus } from 'react-icons/hi2';
+import { HiAcademicCap, HiClock, HiUser, HiOutlineAdjustmentsHorizontal, HiOutlineMinus, HiOutlinePlus } from 'react-icons/hi2';
 
 const REAL_TODAY = todayKey();
 const DEFAULT_DAY = DAYS.includes(REAL_TODAY) ? REAL_TODAY : "Mon";
@@ -221,10 +222,10 @@ export default function App() {
   return (
     <>
       <div
-        className={`fixed top-3 left-1/2 z-[100] -translate-x-1/2 pointer-events-none w-max max-w-[90vw] rounded-2xl px-4 py-2.5 text-center text-[14px] font-semibold text-white shadow-lg transition-all duration-300 ${
+        className={`fixed bottom-28 left-1/2 z-[100] -translate-x-1/2 pointer-events-none w-max max-w-[90vw] rounded-2xl px-4 py-2.5 text-center text-[14px] font-semibold text-white shadow-lg transition-all duration-300 ${
           toast.isError ? 'bg-[#D3362D]' : 'bg-ink'
         } ${
-          showUpdatedToast ? 'translate-y-0 opacity-100' : '-translate-y-6 opacity-0'
+          showUpdatedToast ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'
         }`}
         role="status"
         aria-live="polite"
@@ -241,31 +242,36 @@ export default function App() {
         />
       )}
       <div className="min-h-screen bg-page">
-        <div className="safe-top mx-auto flex min-h-screen w-full max-w-md flex-col px-4 pb-28 pt-6">
-        <header className="mb-5 flex items-start justify-between gap-3">
+        <SkyHeader now={now} compact={activeTab !== "today"}>
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-[28px] font-bold leading-tight tracking-[-0.02em] text-ink">
+            <h2 className="text-[24px] font-bold leading-tight tracking-[-0.02em]">
               {greeting}
             </h2>
             {compliment && (
-              <p className="mt-0.5 text-[13px] font-medium leading-snug text-emerald-800/80">{compliment}</p>
+              <p className="mt-0.5 text-[15px] font-medium leading-snug">{compliment}</p>
             )}
-            <p className="mt-0.5 text-[15px] text-ink-soft">{dateLabel}</p>
+            <p className="mt-0.5 text-[15px] font-medium">{dateLabel}</p>
           </div>
           <div className="flex shrink-0 gap-2">
             {Object.values(PEOPLE).map((p) => (
               <button
                 key={p.id}
                 onClick={() => setViewer(p.id)}
-                className={`press flex h-10 w-10 items-center justify-center rounded-full text-[15px] font-semibold transition-colors ${
-                  viewer === p.id ? "bg-ink text-white" : "bg-ink/[0.06] text-ink"
+                className={`press flex h-11 w-11 items-center justify-center rounded-full text-[15px] font-semibold transition-colors ${
+                  viewer === p.id ? "bg-white text-ink" : "bg-white/20 text-white"
                 }`}
               >
                 {p.initials}
               </button>
             ))}
           </div>
-        </header>
+        </div>
+        {activeTab === "today" && (
+          <HeroStatus status={primaryStatus} isToday={isViewingToday} dayLabel={`${selectedDay} at ${minutesToLabel(previewSeconds / 60)}`} />
+        )}
+        </SkyHeader>
+        <div className="mx-auto flex w-full max-w-md flex-col px-4 pb-32 pt-4">
 
         <InstallPrompt />
 
@@ -274,12 +280,12 @@ export default function App() {
         )}
 
         {activeTab === "today" && (
-          <div key="today" className="animate-fade-up mt-5 flex flex-col gap-3">
-            <HeroStatus status={primaryStatus} isToday={isViewingToday} dayLabel={`${selectedDay} at ${minutesToLabel(previewSeconds / 60)}`} />
-
+          <div key="today" className="animate-fade-up mt-4 flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-3">
               <StatCard
                 label={secondaryPerson.name}
+                tone={secondaryStatus.type === "class" || secondaryStatus.type === "lab" ? "coral" : "green"}
+                icon={secondaryStatus.type === "class" || secondaryStatus.type === "lab" ? HiAcademicCap : HiUser}
                 value={(STATUS_META[secondaryStatus.type] ?? STATUS_META.off).label}
                 sub={
                   secondaryStatus.type === "class" || secondaryStatus.type === "lab"
@@ -293,7 +299,8 @@ export default function App() {
               />
               <StatCard
                 label="Free together"
-                accent={!!freeNowBlock}
+                tone={freeNowBlock ? "live" : "yellow"}
+                icon={HiClock}
                 value={freeNowBlock ? "Now" : heroBlock ? minutesToLabel(heroBlock.start) : isViewingToday ? "Not today" : "None"}
                 sub={
                   freeNowBlock
@@ -306,6 +313,7 @@ export default function App() {
             </div>
 
             <DayTimeline
+              key={selectedDay}
               people={[primaryPerson, secondaryPerson]}
               day={selectedDay}
               blocks={mutualBlocks}
@@ -315,19 +323,20 @@ export default function App() {
         )}
 
         {activeTab === "schedule" && (
-          <div key="schedule" className="animate-fade-up mt-5 flex flex-col gap-3">
-            <PersonToggle people={PEOPLE} active={viewer} onChange={setViewer} />
+          <div key="schedule" className="animate-fade-up mt-4 flex flex-col gap-3">
             <ScheduleList
+              toggle={<PersonToggle people={PEOPLE} active={viewer} onChange={setViewer} />}
               person={PEOPLE[viewer]}
               day={selectedDay}
-              isToday={isViewingToday}
+              today={realToday}
+              onSelectDay={setSelectedDay}
               nowMin={nowMin}
             />
           </div>
         )}
 
         {activeTab === "together" && (
-          <div key="together" className="animate-fade-up mt-5">
+          <div key="together" className="animate-fade-up">
             <TogetherView
               you={PEOPLE.you}
               friend={PEOPLE.friend}
