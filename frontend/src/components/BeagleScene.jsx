@@ -1,9 +1,11 @@
-// Original beagle-on-a-doghouse illustration. Motion lives in index.css (.bs-*).
+import { useState } from "react";
+
+// Original ink-line beagle illustration. Motion lives in index.css (.bs-*).
 const INK = "#1F2430";
 
 function SleepingDog() {
   return (
-    <g stroke={INK} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+    <g stroke={INK} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
       <path className="bs-tail" d="M262 80 Q280 74 278 58" fill="none" stroke={INK} strokeWidth="6" />
       <g className="bs-breathe">
         <path d="M190 92 Q190 62 228 62 Q266 62 268 92 Z" fill="#fff" />
@@ -22,7 +24,7 @@ function SleepingDog() {
 
 function ReadingDog() {
   return (
-    <g stroke={INK} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+    <g stroke={INK} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
       <path className="bs-tail" d="M244 86 Q262 82 262 66" fill="none" strokeWidth="6" />
       <path d="M208 92 Q202 48 224 48 Q250 52 248 92 Z" fill="#fff" />
       <path d="M236 54 Q249 62 248 78 Q236 76 236 54 Z" fill={INK} stroke="none" />
@@ -67,67 +69,71 @@ export function SleepyBeagle({ width = 130 }) {
   );
 }
 
-export default function BeagleScene({ busy = false, hour = 12, className = "" }) {
-  const night = hour >= 19 || hour < 6;
-  const dusk = !night && hour >= 17;
-  const sky = night ? ["#24304F", "#4C5F8C"] : dusk ? ["#F7B58B", "#FCE3C0"] : ["#8FCDEE", "#DDF2FB"];
-  const cloud = night ? "#7385B0" : "#fff";
-
+function Drawing({ busy, night, dusk }) {
+  const ground = night ? "#22304A" : dusk ? "#D9A878" : "#A9CDB0";
   return (
     <svg
-      viewBox="0 0 400 200"
+      viewBox="85 0 260 160"
       preserveAspectRatio="xMidYMax slice"
-      className={`block w-full ${className}`}
+      className="block h-full w-full"
       role="img"
       aria-label={busy ? "A beagle reading a book on a red doghouse" : "A beagle napping on a red doghouse"}
     >
       <defs>
-        <linearGradient id="bs-sky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor={sky[0]} />
-          <stop offset="1" stopColor={sky[1]} />
-        </linearGradient>
+        {/* Nudges every line slightly so it reads as pen on paper */}
+        <filter id="bs-ink" x="-5%" y="-5%" width="110%" height="110%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.045" numOctaves="2" seed="4" />
+          <feDisplacementMap in="SourceGraphic" scale="2.2" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
       </defs>
-      <rect width="400" height="200" fill="url(#bs-sky)" />
+      <rect x="-200" y="148" width="900" height="60" fill={ground} />
+      {night && [[112, 26], [300, 34], [262, 14], [322, 78], [100, 74]].map(([x, y], i) => (
+        <circle key={i} cx={x} cy={y} r="1.3" fill="#fff" />
+      ))}
 
-      {night ? (
-        <>
-          <path d="M338 26 a18 18 0 1 0 14 28 a15 15 0 0 1 -14 -28 Z" fill="#FBE9A9" />
-          {[[40, 30], [92, 62], [128, 24], [250, 20], [296, 58], [376, 84], [22, 92]].map(([x, y], i) => (
-            <circle key={i} className="bs-star" cx={x} cy={y} r={i % 2 ? 1.6 : 2.2} fill="#fff" style={{ animationDelay: `${i * 0.45}s` }} />
-          ))}
-        </>
-      ) : (
-        <circle cx="342" cy={dusk ? 92 : 44} r="19" fill={dusk ? "#F2784B" : "#F6C945"} />
-      )}
-
-      <g fill={cloud} opacity="0.9">
-        <path className="bs-cloud" d="M20 56 q2 -14 17 -12 q8 -14 23 -5 q17 -4 17 12 q9 7 -3 9 h-50 q-13 -1 -4 -4 Z" />
-        <path className="bs-cloud bs-cloud-slow" d="M270 84 q1 -10 12 -8 q6 -10 17 -4 q12 -3 12 9 q7 5 -2 6 h-37 q-9 0 -2 -3 Z" />
-      </g>
-
-      <path d="M0 158 Q90 126 200 152 T400 142 V200 H0 Z" fill={night ? "#3C6652" : "#A9D58B"} />
-      <path d="M0 178 Q120 156 240 174 T400 168 V200 H0 Z" fill={night ? "#2F5344" : "#7FBE6B"} />
-
-      <g stroke={INK} strokeWidth="2.6" strokeLinejoin="round">
-        <rect x="158" y="128" width="112" height="56" fill="#D93A34" />
-        <path d="M158 146 H270 M158 165 H270" strokeWidth="1.4" opacity="0.35" />
-        <path d="M194 184 V160 Q194 142 214 142 Q234 142 234 160 V184 Z" fill={INK} />
-        <path d="M170 92 H258 L284 130 H144 Z" fill="#EF5148" />
-        <path d="M161 105 H267 M152 118 H276" strokeWidth="1.4" opacity="0.35" />
+      <g filter="url(#bs-ink)" stroke={INK} strokeWidth="1.9" strokeLinejoin="round" strokeLinecap="round">
+        <path d="M162 126 H266 V154 H162 Z" fill="#CF3B32" />
+        <path d="M196 154 V146 Q197 133 214 133 Q231 133 232 146 V154 Z" fill={INK} />
+        <path d="M172 92 H256 L282 127 H146 Z" fill="#CF3B32" />
+        <path d="M163 104 H265 M155 115 H273" strokeWidth="1.1" />
+        <path d="M112 154 l-2 -7 M116 154 l1 -9 M120 154 l4 -6 M300 153 l-3 -7 M304 153 l1 -9 M308 153 l4 -6" fill="none" strokeWidth="1.4" />
       </g>
 
       {busy ? <ReadingDog /> : <SleepingDog />}
       {!busy && (
-        <g fill={night ? "#fff" : INK} fontFamily="Fredoka, sans-serif" fontWeight="600">
-          <text className="bs-z" x="140" y="58" fontSize="13">z</text>
-          <text className="bs-z" x="130" y="44" fontSize="17" style={{ animationDelay: "1s" }}>z</text>
-          <text className="bs-z" x="118" y="28" fontSize="22" style={{ animationDelay: "2s" }}>Z</text>
+        <g fill={night ? "#fff" : INK} fontFamily="'Patrick Hand', cursive">
+          <text className="bs-z" x="136" y="58" fontSize="13">z</text>
+          <text className="bs-z" x="126" y="42" fontSize="17" style={{ animationDelay: "1s" }}>z</text>
+          <text className="bs-z" x="114" y="24" fontSize="21" style={{ animationDelay: "2s" }}>Z</text>
         </g>
       )}
-
-      <g className="bs-fly">
-        <g transform="translate(300 98)"><Bird size={28} /></g>
-      </g>
     </svg>
+  );
+}
+
+/**
+ * Scene for the current moment. Pictures placed in public/snoopy (see the README
+ * there) take over from the built-in drawing.
+ */
+export default function BeagleScene({ busy = false, hour = 12, className = "" }) {
+  const night = hour >= 19 || hour < 6;
+  const dusk = !night && hour >= 17;
+  const [loaded, setLoaded] = useState({});
+  const names = busy ? ["class"] : night ? ["night", "free"] : ["free"];
+  const own = names.find((n) => loaded[n]);
+
+  return (
+    <div className={`relative ${className}`} style={{ background: night ? "#34466B" : dusk ? "#F5D3AE" : "#D3E8F2" }}>
+      {!own && <Drawing busy={busy} night={night} dusk={dusk} />}
+      {names.map((n) => (
+        <img
+          key={n}
+          src={`/snoopy/${n}.png`}
+          alt=""
+          onLoad={() => setLoaded((prev) => ({ ...prev, [n]: true }))}
+          className={`absolute inset-0 h-full w-full object-cover ${own === n ? "" : "hidden"}`}
+        />
+      ))}
+    </div>
   );
 }

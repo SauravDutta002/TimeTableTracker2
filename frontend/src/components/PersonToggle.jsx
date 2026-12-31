@@ -1,14 +1,14 @@
 export default function PersonToggle({ people, active, onChange }) {
   return (
-    <div className="flex gap-1.5 rounded-2xl border-2 border-emerald-950 bg-white p-1.5">
+    <div className="flex gap-1.5 comic-card p-1">
       {Object.values(people).map((p) => {
         const isActive = p.id === active;
         return (
           <button
             key={p.id}
             onClick={() => onChange(p.id)}
-            className={`press flex flex-1 items-center justify-center gap-2 rounded-xl py-2 text-sm font-medium transition-colors ${
-              isActive ? "bg-[#FBDD7E] text-emerald-950" : "text-emerald-900/60 hover:bg-emerald-900/5"
+            className={`press flex flex-1 items-center justify-center gap-2 rounded-[3px] py-2 text-sm font-medium transition-colors ${
+              isActive ? "bg-emerald-950 text-white" : "text-emerald-900/60 hover:bg-emerald-900/5"
             }`}
           >
             <span

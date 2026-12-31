@@ -40,7 +40,7 @@ export default function CgpaCard() {
       <div className="flex items-start justify-between">
         <div>
           <h3 className="text-[13px] font-semibold text-emerald-950/70">CGPA</h3>
-          <p className="font-serif text-[44px] font-semibold leading-none text-emerald-950 tabular-nums">
+          <p className="font-serif text-[54px] leading-none text-emerald-950 tabular-nums">
             {cgpa ? cgpa.value.toFixed(2) : "–"}
           </p>
           <p className="mt-1 text-[12px] text-emerald-950/60">
@@ -78,7 +78,7 @@ export default function CgpaCard() {
           {semesters.map((s, i) => (
             <div key={i} className="flex h-full max-w-14 flex-1 flex-col items-center justify-end gap-1">
               <span className="text-[11px] font-bold tabular-nums text-emerald-950">{validSgpa(s) ? Number(s.sgpa).toFixed(1) : "–"}</span>
-              <div className="bar-grow w-full rounded-t-lg bg-[#3E9BCB]"
+              <div className="bar-grow w-full border-[1.5px] border-b-0 border-emerald-950 bg-[#D3E8F2]"
                 style={{ height: `${validSgpa(s) ? Number(s.sgpa) * 6.5 : 2}%`, animationDelay: `${i * 80}ms` }} />
               <span className="text-[10px] font-semibold text-emerald-950/60">Sem {i + 1}</span>
             </div>

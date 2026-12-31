@@ -12,10 +12,10 @@ export default function TogetherView({ you, friend, todayKey, nowMin }) {
         return (
           <div
             key={day}
-            className={`group relative overflow-hidden rounded-[28px] p-5 transition-all duration-300 animate-fade-up ${
+            className={`group relative overflow-hidden p-5 transition-all duration-300 animate-fade-up ${
               isToday
                 ? "comic-card"
-                : "bg-white ring-1 ring-emerald-950/10"
+                : "bg-white/70 rounded-md"
             }`}
             style={{ animationDelay: `${index * 50}ms` }}
           >

@@ -1,4 +1,3 @@
-import Swoosh from "./Swoosh.jsx";
 import { minutesToLabel, countdownLabel, STATUS_META, getSubjectName } from "../utils/schedule.js";
 
 export default function HeroStatus({ status, isToday, dayLabel, showMascot }) {
@@ -35,11 +34,11 @@ export default function HeroStatus({ status, isToday, dayLabel, showMascot }) {
 
       <div className="flex items-center justify-between">
         <div className="min-w-0">
-          <h1 className="mt-1 line-clamp-2 text-[32px] font-serif font-semibold leading-[1.1] text-emerald-950">
+          <h1 className="mt-1 line-clamp-2 text-[38px] font-serif leading-none text-emerald-950">
             {headline}
           </h1>
 
-          <p className="mt-0.5 text-[15px] text-emerald-950/70 font-medium">
+          <p className="mt-2 text-[15px] text-emerald-950/70 font-medium">
             {status.type === "off" && status.secondsToStart != null ? (
               <span className="tabular-nums">
                 {subtitleParts.length > 0 && `${subtitleParts.join(" · ")} · `}
@@ -57,9 +56,11 @@ export default function HeroStatus({ status, isToday, dayLabel, showMascot }) {
       </div>
       </div>
 
-      <div className="mt-3">
-        <Swoosh progress={status.progress ?? (isBusy ? 0 : 1)} color={meta.color} />
-      </div>
+      {isBusy && (
+        <div className="mb-1 mt-4 h-[5px] overflow-hidden rounded-full bg-emerald-950/10">
+          <div className="h-full bg-emerald-950 transition-[width] duration-1000" style={{ width: `${(status.progress ?? 0) * 100}%` }} />
+        </div>
+      )}
     </div>
   );
 }

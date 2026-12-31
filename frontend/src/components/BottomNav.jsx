@@ -10,7 +10,6 @@ import {
   HiChartBar,
   HiOutlineChartBar,
 } from "react-icons/hi2";
-import { Bird } from "./BeagleScene.jsx";
 
 const TABS = [
   { id: "today", label: "Today", Icon: HiOutlineHome, IconActive: HiHome },
@@ -24,18 +23,15 @@ export default function BottomNav({ active, onChange }) {
   const activeIndex = TABS.findIndex((t) => t.id === active);
 
   return (
-    <div className="safe-bottom fixed inset-x-0 bottom-0 z-20 flex justify-center">
-      <div className="relative mx-auto mb-4 flex w-[calc(100%-32px)] max-w-md items-center justify-around rounded-[24px] border-2 border-emerald-950 bg-white p-2 shadow-[0_4px_0_#1F2430]">
+    <div className="safe-bottom fixed inset-x-0 bottom-0 z-20 flex justify-center border-t-[1.5px] border-emerald-950 bg-white">
+      <div className="relative mx-auto flex w-full max-w-md items-center justify-around p-2">
         <div
-          className="absolute top-2 bottom-2 left-2 rounded-2xl bg-[#FBDD7E] transition-transform duration-500 ease-[cubic-bezier(0.34,1.4,0.64,1)]"
+          className="absolute -top-[1.5px] left-2 h-[4px] bg-[#CF3B32] transition-transform duration-300 ease-out"
           style={{
             width: `calc((100% - 16px) / 5)`,
             transform: `translateX(${activeIndex * 100}%)`,
           }}
-        >
-          {/* Perches on whichever tab is open; the key replays the hop */}
-          <Bird key={active} size={26} className="bird-hop absolute -top-[31px] left-1/2 -ml-[13px]" />
-        </div>
+        />
         {TABS.map((tab) => {
           const isActive = tab.id === active;
           const Icon = isActive ? tab.IconActive : tab.Icon;

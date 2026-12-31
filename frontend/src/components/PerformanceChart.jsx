@@ -111,7 +111,7 @@ export default function PerformanceChart({ sessionData }) {
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 bg-emerald-400/10 rounded-full blur-3xl pointer-events-none"></div>
 
       <div className="w-full flex items-center justify-between mb-4 relative z-10">
-        <h3 className="font-serif font-semibold text-xl text-emerald-950">
+        <h3 className="font-serif text-2xl text-emerald-950">
           Performance Radar
         </h3>
         <div className="flex gap-2">

@@ -253,7 +253,7 @@ export default function App() {
         <div className="safe-top mx-auto flex min-h-screen w-full max-w-md flex-col px-4 pb-28 pt-6">
         <header className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-[27px] font-serif font-semibold leading-tight text-emerald-950">
+            <h2 className="text-[32px] font-serif leading-none text-emerald-950">
               {greeting}
             </h2>
             {compliment && (
@@ -283,7 +283,7 @@ export default function App() {
         {activeTab === "today" && (
           <div key="today" className="animate-fade-up mt-5 flex flex-col gap-3">
             <div className="comic-card p-4 overflow-hidden">
-              <div className="-mx-4 -mt-4 mb-3 h-48 overflow-hidden border-b-2 border-emerald-950">
+              <div className="-mx-4 -mt-4 mb-3 h-52 overflow-hidden border-b-[1.5px] border-emerald-950">
                 <BeagleScene
                   busy={primaryStatus.type === "class" || primaryStatus.type === "lab"}
                   hour={now.getHours()}
@@ -298,9 +298,8 @@ export default function App() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="strip grid grid-cols-2">
               <StatCard
-                gradient={secondaryPerson.gradient}
                 label={secondaryPerson.name}
                 value={(STATUS_META[secondaryStatus.type] ?? STATUS_META.off).label}
                 sub={
@@ -318,11 +317,7 @@ export default function App() {
               />
 
               <StatCard
-                gradient={
-                  freeNowBlock
-                    ? "from-[#BFE3A8] to-[#BFE3A8]"
-                    : "from-white to-white"
-                }
+                highlight={!!freeNowBlock}
                 label="Free To Meet"
                 value={freeNowBlock ? "Yes" : "No"}
                 sub={
@@ -339,7 +334,6 @@ export default function App() {
               />
 
               <StatCard
-                gradient="from-[#BDE3F5] to-[#BDE3F5]"
                 label="Free Windows"
                 value={upcomingBlocks.length}
                 unit={isViewingToday ? "left today" : "today"}
@@ -347,7 +341,6 @@ export default function App() {
               />
 
               <StatCard
-                gradient="from-[#FBDD7E] to-[#FBDD7E]"
                 label="Longest Window"
                 value={longestBlock ? durationLabel(longestBlock.duration).split(" ")[0] : "–"}
                 unit={longestBlock ? durationLabel(longestBlock.duration).split(" ")[1] : ""}
@@ -393,11 +386,11 @@ export default function App() {
             ) : (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between px-2 mb-2">
-                  <h3 className="font-serif text-lg font-semibold text-emerald-950 flex items-center gap-3">
+                  <h3 className="font-serif text-2xl text-emerald-950 flex items-center gap-3">
                     {cuimsData?.profile?.name && cuimsData.profile.name !== 'Unknown' ? `${cuimsData.profile.name.split(' ')[0]}'s Attendance` : 'Your Attendance'}
                     <button 
                       onClick={() => setShowFilter(!showFilter)}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold transition-all shadow-sm ${
+                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full font-sans text-[10px] font-bold transition-all ${
                         showFilter ? 'bg-emerald-950 text-white' : 'bg-emerald-900/10 text-emerald-900 hover:bg-emerald-900/20'
                       }`}
                     >
@@ -414,7 +407,7 @@ export default function App() {
                 </div>
 
                 {!alertsOn && (
-                  <div className="flex items-center justify-between gap-3 rounded-[20px] bg-white/60 px-4 py-3 ring-1 ring-emerald-900/10 shadow-sm">
+                  <div className="flex items-center justify-between gap-3 comic-card px-4 py-3">
                     <p className="text-[11px] font-medium leading-snug text-emerald-950/70">
                       {pushSupported()
                         ? 'Get a notification when attendance is marked. Our server keeps your password in memory to check for you.'
@@ -424,7 +417,7 @@ export default function App() {
                       <button
                         onClick={handleEnableAlerts}
                         disabled={alertsBusy}
-                        className="press shrink-0 rounded-full bg-[#D93A34] px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                        className="press shrink-0 rounded-full bg-[#CF3B32] px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
                       >
                         {alertsBusy ? 'Turning on...' : 'Turn on'}
                       </button>
@@ -500,7 +493,7 @@ export default function App() {
             ) : (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between px-2 mb-2">
-                  <h3 className="font-serif text-lg font-semibold text-emerald-950">
+                  <h3 className="font-serif text-2xl text-emerald-950">
                     Your Marks
                   </h3>
                   <button 
