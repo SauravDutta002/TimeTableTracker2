@@ -15,6 +15,7 @@ import {
 } from "./utils/schedule.js";
 
 import DaySelector from "./components/DaySelector.jsx";
+import BottomSheet from "./components/BottomSheet.jsx";
 import SkyHeader from "./components/SkyHeader.jsx";
 import HeroStatus from "./components/HeroStatus.jsx";
 import StatCard from "./components/StatCard.jsx";
@@ -29,10 +30,9 @@ import Login from "./pages/Login.jsx";
 import AttendanceCard from "./components/AttendanceCard.jsx";
 import AbsencePlanner from "./components/AbsencePlanner.jsx";
 import UpdateBar from "./components/UpdateBar.jsx";
-import MarksCard from "./components/MarksCard.jsx";
-import CgpaCard from "./components/CgpaCard.jsx";
+import MarksSections from "./components/MarksSections.jsx";
+import Segmented from "./components/Segmented.jsx";
 import ResultsCard from "./components/ResultsCard.jsx";
-import PerformanceChart from "./components/PerformanceChart.jsx";
 // The earlier clean white look, kept as a second style
 import SimpleHeroStatus from "./components/simple/HeroStatus.jsx";
 import SimpleStatCard from "./components/simple/StatCard.jsx";
@@ -45,7 +45,7 @@ import SimpleBottomNav from "./components/simple/BottomNav.jsx";
 import SimpleResultsCard from "./components/simple/ResultsCard.jsx";
 import { parvaazGreeting, simpleGreeting } from "./data/greetings.js";
 import useUiStyle from "./hooks/useUiStyle.js";
-import { keepOldSections, markAttendanceUpdated, minutesToWait, notifyChanges, PORTAL_EMPTY, recordLogin, updatedAt } from "./utils/portalData.js";
+import { keepOldSections, loginDue, markAttendanceUpdated, minutesToWait, notifyChanges, PORTAL_EMPTY, recordLogin, snoozeLogin, updatedAt } from "./utils/portalData.js";
 import { readJson, SERVER_DOWN } from "./utils/api.js";
 import { API_BASE_URL, BACKGROUND_ALERTS } from "./config.js";
 import { enablePush, pushEnabled, pushSupported, serverLogout } from "./utils/push.js";
@@ -53,12 +53,6 @@ import { HiAcademicCap, HiClock, HiSwatch, HiUser, HiOutlineAdjustmentsHorizonta
 
 const REAL_TODAY = todayKey();
 const DEFAULT_DAY = DAYS.includes(REAL_TODAY) ? REAL_TODAY : "Mon";
-
-// "PreviousSession-26271" -> "Previous session"
-const sessionLabel = (name) => {
-  const words = name.replace(/-?\d+$/, "").replace(/([a-z])([A-Z])/g, "$1 $2").trim();
-  return words ? words[0] + words.slice(1).toLowerCase() : name;
-};
 
 export default function App() {
   const [simple, toggleStyle] = useUiStyle();
@@ -72,21 +66,10 @@ export default function App() {
     const saved = localStorage.getItem("cuims_data");
     return saved ? JSON.parse(saved) : null;
   });
-  const [activeSession, setActiveSession] = useState(null);
   const [globalTarget, setGlobalTarget] = useState(() => Number(localStorage.getItem("global_target")) || 75);
   const [showFilter, setShowFilter] = useState(false);
   const [attendanceView, setAttendanceView] = useState("now");
 
-  // Initialize active session when data loads
-  useEffect(() => {
-    if (cuimsData?.marks?.sessions?.length && !activeSession) {
-      const current = cuimsData.marks.sessions.find(s => s.isCurrent);
-      const withData = cuimsData.marks.sessions.filter(s => cuimsData.marks.data?.[s.value]?.length > 0);
-      setActiveSession(withData?.[0]?.value || current?.value || cuimsData.marks.sessions[0].value);
-    }
-  }, [cuimsData, activeSession]);
-
-  // Use the auto-sync hook
   const [showUpdatedToast, setShowUpdatedToast] = useState(false);
   const [toast, setToast] = useState({ text: 'Data updated', isError: false });
   const toastTimer = useRef(null);
@@ -98,12 +81,26 @@ export default function App() {
   }, []);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  // Marks and results need a real login, so that form (captcha included) only opens on a tap
-  const [updating, setUpdating] = useState(false);
+  // Marks and results need a real login, always finished by the student typing the captcha
+  // null, "open", or "hidden" while a login finishes in the background
+  const [loginSheet, setLoginSheet] = useState(null);
+  const [reading, setReading] = useState(false);
+  const wasReading = useRef(false);
+  const handleReading = useCallback((busy) => {
+    setReading(busy);
+    // Bring the sheet back if a hidden login ends without success
+    if (!busy && wasReading.current) setLoginSheet((s) => s && "open");
+    wasReading.current = busy;
+  }, []);
+  const closeLoginSheet = () => {
+    if (reading) return setLoginSheet("hidden");
+    snoozeLogin();
+    setLoginSheet(null);
+  };
   const handleUpdate = useCallback(() => {
     const minutes = minutesToWait();
     if (minutes) showToast(`Please wait ${minutes} more minute${minutes === 1 ? '' : 's'} before logging in again`, true);
-    else setUpdating(true);
+    else setLoginSheet("open");
   }, [showToast]);
 
   // Attendance refreshes from saved report ids: no login, and no effect on the university website
@@ -144,7 +141,7 @@ export default function App() {
     setRefreshing(false);
   }, [cuimsData, handleUpdate, showToast]);
 
-  // Check attendance when the app is opened or returned to
+  // On opening or returning: check attendance, and ask for the captcha when marks need a new login
   useEffect(() => {
     if (!cuimsToken) return;
     const check = () => {
@@ -152,11 +149,12 @@ export default function App() {
         lastCheck.current = Date.now();
         refreshAttendance(true);
       }
+      if (document.visibilityState === "visible" && hasIdentified && loginDue(cuimsData)) setLoginSheet("open");
     };
     check();
     document.addEventListener("visibilitychange", check);
     return () => document.removeEventListener("visibilitychange", check);
-  }, [cuimsToken, refreshAttendance]);
+  }, [cuimsToken, cuimsData, hasIdentified, refreshAttendance]);
 
   const [alertsOn, setAlertsOn] = useState(pushEnabled);
   const [alertsBusy, setAlertsBusy] = useState(false);
@@ -188,8 +186,11 @@ export default function App() {
     localStorage.removeItem("cuims_creds");
     localStorage.removeItem("cuims_updated_at");
     localStorage.removeItem("cuims_marks_at");
+    localStorage.removeItem("cuims_ask_after");
     setAlertsOn(false);
-    setUpdating(false);
+    wasReading.current = false;
+    setReading(false);
+    setLoginSheet(null);
     setCuimsToken(null);
     setCuimsData(null);
   };
@@ -202,7 +203,8 @@ export default function App() {
       keepOldSections(cuimsData, data);
       notifyChanges(cuimsData, data);
     }
-    setUpdating(false);
+    wasReading.current = false;
+    setLoginSheet(null);
     localStorage.setItem("cuims_data", JSON.stringify(data));
     if (uid && password) {
       localStorage.setItem("cuims_creds", JSON.stringify({ uid, password }));
@@ -214,8 +216,6 @@ export default function App() {
       Notification.requestPermission();
     }
   };
-
-  const loginForm = <Login onLoginSuccess={handleCuimsLogin} onCancel={() => setUpdating(false)} />;
 
   useEffect(() => {
     localStorage.setItem("global_target", globalTarget.toString());
@@ -324,6 +324,11 @@ export default function App() {
       >
         {toast.text}
       </div>
+      {loginSheet && cuimsToken && (
+        <BottomSheet open={loginSheet === "open"} onClose={closeLoginSheet} label="University login">
+          <Login onLoginSuccess={handleCuimsLogin} onCancel={closeLoginSheet} onBusyChange={handleReading} />
+        </BottomSheet>
+      )}
       {!hasIdentified && (
         <OTPModal
           onComplete={(identity) => {
@@ -472,7 +477,7 @@ export default function App() {
                   </div>
                 )}
 
-                {updating ? loginForm : <UpdateBar updatedAt={updatedAt("cuims_updated_at")} now={now} busy={refreshing} note="No login needed" onUpdate={() => refreshAttendance(false)} />}
+                <UpdateBar updatedAt={updatedAt("cuims_updated_at")} now={now} busy={refreshing} note="No login needed" onUpdate={() => refreshAttendance(false)} />
 
                 {showFilter && (
                   <div className="flex flex-col gap-3 bg-white/60 rounded-[20px] px-4 py-4 mb-1 ring-1 ring-emerald-900/10 shadow-sm backdrop-blur-md animate-fade-up">
@@ -497,14 +502,7 @@ export default function App() {
                   </div>
                 )}
 
-                <div className="relative flex rounded-[18px] bg-white p-1">
-                  <span className="spring absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-[14px] bg-accent transition-transform duration-500" style={{ transform: `translateX(${attendanceView === "plan" ? 100 : 0}%)` }} />
-                  {[["now", "My attendance"], ["plan", "Plan absences"]].map(([id, label]) => (
-                    <button key={id} onClick={() => setAttendanceView(id)} aria-pressed={attendanceView === id} className={`relative h-11 flex-1 text-[15px] font-semibold transition-colors duration-300 ${attendanceView === id ? "text-white" : "text-ink-soft"}`}>
-                      {label}
-                    </button>
-                  ))}
-                </div>
+                <Segmented options={[["now", "My attendance"], ["plan", "Plan absences"]]} value={attendanceView} onChange={setAttendanceView} />
 
                 {attendanceView === "plan" ? (
                   // The logged-in student's own timetable, whoever is being viewed
@@ -569,48 +567,9 @@ export default function App() {
                   </button>
                 </div>
                 
-                {updating ? loginForm : <UpdateBar updatedAt={updatedAt("cuims_marks_at")} now={now} note="Needs the captcha, takes about a minute" onUpdate={handleUpdate} />}
+                <UpdateBar updatedAt={updatedAt("cuims_marks_at")} now={now} busy={reading} note="Needs the captcha, takes about a minute" onUpdate={handleUpdate} />
 
-                {cuimsData?.results?.semesters?.length > 0 ? <Results results={cuimsData.results} /> : (
-                  <>
-                    <section className="card p-5">
-                      <h3 className="text-[17px] font-semibold text-ink">Your results haven't loaded yet</h3>
-                      <p className="mt-1 text-[15px] leading-snug text-ink-soft">Tap Update to get your CGPA, SGPA and grades from the university.</p>
-                    </section>
-                    <CgpaCard />
-                  </>
-                )}
-
-                {cuimsData?.marks?.sessions?.length > 1 && (
-                  <div className="flex overflow-x-auto gap-2 px-1 pb-2 no-scrollbar">
-                    {cuimsData.marks.sessions.map((sess) => (
-                      <button
-                        key={sess.value}
-                        onClick={() => setActiveSession(sess.value)}
-                        className={`whitespace-nowrap rounded-full px-4 py-2 text-[14px] font-medium transition-all ${
-                          activeSession === sess.value
-                            ? "bg-emerald-950 text-white"
-                            : "bg-white text-emerald-950/70 ring-1 ring-emerald-950/15"
-                        }`}
-                      >
-                        {sessionLabel(sess.name)}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {activeSession && Array.isArray(cuimsData?.marks?.data?.[activeSession]) && cuimsData.marks.data[activeSession].length > 0 ? (
-                  <>
-                    <PerformanceChart sessionData={cuimsData.marks.data[activeSession]} />
-                    {cuimsData.marks.data[activeSession].map((subj, i) => (
-                      <MarksCard key={`${activeSession}-${i}`} subject={subj} />
-                    ))}
-                  </>
-                ) : (
-                  <div className="animate-fade-up card p-8 flex flex-col items-center justify-center text-center">
-                    <p className="text-sm text-emerald-950/60 font-medium">No marks from the university portal yet.</p>
-                  </div>
-                )}
+                <MarksSections marks={cuimsData?.marks} results={cuimsData?.results} Results={Results} />
               </div>
             )}
           </div>

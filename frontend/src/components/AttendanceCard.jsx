@@ -52,20 +52,20 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
   const offset = circumference - (percentage / 100) * circumference;
 
   let colorClass = 'text-emerald-800';
-  let cardColor = '#E3F9EB';
+  let [stripColor, stripText] = ['#D5F5E1', '#0B5A30'];
   let strokeClass = 'stroke-emerald-500';
   
   if (noClassesYet) {
     colorClass = 'text-emerald-950/40';
     strokeClass = 'stroke-transparent';
-    cardColor = '#FFFFFF';
+    [stripColor, stripText] = ['#EEF1F7', '#4A5160'];
   } else if (percentage < 75) {
     colorClass = 'text-rose-800';
-    cardColor = '#FFE6E6';
+    [stripColor, stripText] = ['#FFDCDC', '#8E1F28'];
     strokeClass = 'stroke-rose-500';
   } else if (percentage < 90) {
     colorClass = 'text-amber-900';
-    cardColor = '#FFF1CC';
+    [stripColor, stripText] = ['#FFE9A8', '#6B4A00'];
     strokeClass = 'stroke-amber-500';
   }
 
@@ -93,92 +93,75 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
     } else {
       const required = Math.ceil((targetPercent * simulatedDelivered - 100 * attended) / (100 - targetPercent));
       predictionMessage = `You need to attend ${required} consecutive class${required > 1 ? 'es' : ''}.`;
-      predictionSubtext = `To reach ${targetPercent}%`;
+      predictionMessage = predictionMessage.slice(0, -1);
+      predictionSubtext = `to reach ${targetPercent}%.`;
     }
   }
 
   return (
     <div 
       className={`animate-fade-up card  overflow-hidden transition-all duration-300 `}
-      style={{ animationDelay: `${delay}ms`, backgroundColor: plain ? undefined : cardColor }}
+      style={{ animationDelay: `${delay}ms` }}
     >
-      <div 
-        className="p-4 flex items-center gap-4 cursor-pointer select-none"
-        onClick={() => setIsExpanded(!isExpanded)}
-      >
-        <div className="relative shrink-0 flex items-center justify-center h-16 w-16">
-          <svg viewBox="0 0 56 56" className="absolute inset-0 -rotate-90">
-            <circle 
-              className="stroke-emerald-900/10 fill-none" 
-              cx="28" cy="28" r={radius} strokeWidth="6" 
-            />
-            <circle
-              className={`fill-none transition-all duration-1000 ease-out ${strokeClass}`}
-              cx="28"
-              cy="28"
-              r={radius}
-              strokeWidth="6"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={offset}
-            />
-          </svg>
-          <span className={`text-[13px] font-bold tabular-nums ${colorClass}`}>{displayPercentage}</span>
-        </div>
-        
-        <div className="flex-1 min-w-0">
-          <h3 className="text-[16px] font-bold leading-snug text-ink mb-1" title={subject.Title}>
-            {subject.Title}
-          </h3>
-          <div className="flex flex-wrap gap-x-3 text-[14px] text-ink-soft mb-1.5">
-            <span className="flex items-center gap-1">
-              {simulatedDelivered} delivered
-            </span>
-            <span className="flex items-center gap-1">
-              {attended} attended
-            </span>
-            <span className="flex items-center gap-1">
-              {leavesLeft}/{TOTAL_LEAVES} leaves left
-            </span>
+      <button type="button" onClick={() => setIsExpanded(!isExpanded)} aria-expanded={isExpanded} className="block w-full select-none p-4 text-left">
+        <div className="flex items-center gap-4">
+          <div className="relative flex h-16 w-16 shrink-0 items-center justify-center">
+            <svg viewBox="0 0 56 56" className="absolute inset-0 -rotate-90">
+              <circle className="fill-none stroke-emerald-900/10" cx="28" cy="28" r={radius} strokeWidth="6" />
+              <circle
+                className={`fill-none transition-all duration-1000 ease-out ${strokeClass}`}
+                cx="28"
+                cy="28"
+                r={radius}
+                strokeWidth="6"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                strokeDashoffset={offset}
+              />
+            </svg>
+            <span className={`text-[13px] font-bold tabular-nums ${colorClass}`}>{displayPercentage}</span>
           </div>
-          
-          <div className="flex flex-col">
-            <p className="text-[14px] font-medium text-ink leading-snug">
-              {predictionMessage}
-            </p>
-            {predictionSubtext && (
-              <p className="text-[13px] text-ink-soft mt-0.5">
-                {predictionSubtext}
-              </p>
-            )}
-          </div>
-        </div>
-        
-        {/* Recent 5 classes indicator dots */}
-        {fullRecords && fullRecords.length > 0 && (
-          <div className="flex flex-col gap-1.5 shrink-0 ml-3 justify-center">
-            {fullRecords.slice(0, 5).map((rec, i) => {
-              const st = STATUS_STYLE[recordStatus(rec)];
 
-              // Fade opacity for older classes (i=0 is latest)
-              const opacities = ['opacity-100', 'opacity-80', 'opacity-60', 'opacity-40', 'opacity-25'];
-              const opacityClass = opacities[i] || 'opacity-20';
-              
-              return (
-                <div 
-                  key={i} 
-                  className={`w-2.5 h-2.5 rounded-[4px] shadow-sm transition-all duration-300
-                    ${st.dot}
-                    ${opacityClass}
-                    ${i === 0 ? `ring-2 ring-offset-1 ${st.ring} scale-110` : ''}
-                  `}
-                  title={`${st.label} on ${rec.AttDate || rec.AttendanceDate || rec.Date || 'Unknown Date'} ${i === 0 ? '(Latest)' : ''}`}
-                />
-              );
-            })}
-          </div>
-        )}
-      </div>
+          <h3 className="min-w-0 flex-1 text-[17px] font-bold leading-snug text-ink">{subject.Title}</h3>
+
+          {/* Last five classes, newest first */}
+          {fullRecords?.length > 0 && (
+            <div className="flex shrink-0 flex-col gap-1.5">
+              {fullRecords.slice(0, 5).map((rec, i) => {
+                const st = STATUS_STYLE[recordStatus(rec)];
+                return (
+                  <span
+                    key={i}
+                    className={`h-2.5 w-2.5 rounded-[4px] ${st.dot} ${i === 0 ? `ring-2 ring-offset-1 ${st.ring}` : ''}`}
+                    style={{ opacity: 1 - i * 0.18 }}
+                    title={`${st.label} on ${rec.AttDate || rec.AttendanceDate || rec.Date || 'unknown date'}`}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <dl className="mt-4 grid grid-cols-3 gap-2">
+          {[
+            ['Classes', simulatedDelivered, '#EBE5FF', '#4A2FBD'],
+            ['Attended', attended, '#D5F5E1', '#0B5A30'],
+            ['Leaves left', leavesLeft, '#D9E9FF', '#1546B0'],
+          ].map(([label, value, background, color]) => (
+            <div key={label} className="flex flex-col-reverse rounded-2xl px-3 py-2.5" style={plain ? { background: '#F1F2F5', color: '#14171F' } : { background, color }}>
+              <dt className="text-[13px] font-semibold leading-tight">{label}</dt>
+              <dd className="text-[22px] font-extrabold leading-tight tracking-[-0.02em] tabular-nums">
+                {value}
+                {label === 'Leaves left' && <span className="text-[14px] font-semibold">/{TOTAL_LEAVES}</span>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+
+        <p className="mt-2 rounded-2xl px-3 py-2.5 text-[14px] font-semibold leading-snug" style={{ background: plain ? '#F1F2F5' : stripColor, color: plain ? '#14171F' : stripText }}>
+          {predictionMessage} {predictionSubtext}
+        </p>
+      </button>
 
       {isExpanded && (
         <div className="px-4 pb-4 pt-1 animate-fade-up">

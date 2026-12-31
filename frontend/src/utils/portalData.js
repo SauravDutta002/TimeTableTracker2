@@ -39,6 +39,10 @@ export const PORTAL_EMPTY = 'The university is limiting page loads for your acco
 const WAIT_AFTER_LOGIN_MS = 2 * 60 * 1000;
 const WAIT_AFTER_REFUSAL_MS = 15 * 60 * 1000;
 
+// The portal session ends after every read, so marks need a new login once a day
+const MARKS_FRESH_MS = 24 * 60 * 60 * 1000;
+const ASK_AGAIN_AFTER_REFUSAL_MS = 3 * 60 * 60 * 1000;
+
 const stamp = (key) => localStorage.setItem(key, String(Date.now()));
 export const updatedAt = (key) => Number(localStorage.getItem(key));
 export const markAttendanceUpdated = () => stamp('cuims_updated_at');
@@ -49,7 +53,17 @@ export function recordLogin(data) {
   localStorage.setItem('cuims_wait_until', String(Date.now() + (missing ? WAIT_AFTER_REFUSAL_MS : WAIT_AFTER_LOGIN_MS)));
   if (!data.attendance?.error) markAttendanceUpdated();
   if (!missing) stamp('cuims_marks_at');
+  else snoozeLogin(ASK_AGAIN_AFTER_REFUSAL_MS);
   return !missing;
+}
+
+/** Don't bring up the login by itself for a while. */
+export const snoozeLogin = (ms = MARKS_FRESH_MS) => localStorage.setItem('cuims_ask_after', String(Date.now() + ms));
+
+/** Should the captcha sheet come up by itself? Only with a saved login, and only when data needs one. */
+export function loginDue(data) {
+  if (!localStorage.getItem('cuims_creds') || minutesToWait() || Date.now() < updatedAt('cuims_ask_after')) return false;
+  return !data?.attendance?.reportId || Date.now() - updatedAt('cuims_marks_at') > MARKS_FRESH_MS;
 }
 
 /** Whole minutes left before the next login is sensible. */

@@ -26,9 +26,10 @@ async function post(path, body) {
 
 /**
  * University login, typed by the student, captcha included. The first sign-in asks
- * for the ID and password; an update (with onCancel) goes straight to the captcha.
+ * for the ID and password; an update (with onCancel, in the bottom sheet) goes
+ * straight to the captcha.
  */
-export default function Login({ onLoginSuccess, onCancel }) {
+export default function Login({ onLoginSuccess, onCancel, onBusyChange }) {
   const [uid, setUid] = useState(() => savedLogin().uid ?? "");
   const [password, setPassword] = useState(() => savedLogin().password ?? "");
   const [captcha, setCaptcha] = useState(null); // { loginId, image }
@@ -36,6 +37,17 @@ export default function Login({ onLoginSuccess, onCancel }) {
   const [busy, setBusy] = useState(null); // "captcha" | "login"
   const [error, setError] = useState("");
   const started = useRef(false);
+  const mounted = useRef(true);
+  const reading = busy === "login";
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => onBusyChange?.(reading), [reading, onBusyChange]);
 
   const getCaptcha = useCallback(async (id) => {
     setBusy("captcha");
@@ -65,6 +77,7 @@ export default function Login({ onLoginSuccess, onCancel }) {
     setBusy("login");
     try {
       const result = await post("finish", { loginId: captcha.loginId, password, captcha: text.trim() });
+      if (!mounted.current) return; // Logged out of the app meanwhile
       onLoginSuccess(result.token, result.data, uid.trim(), password);
     } catch (err) {
       setError(err instanceof TypeError ? SERVER_DOWN : err.message);
@@ -87,16 +100,16 @@ export default function Login({ onLoginSuccess, onCancel }) {
   const askDetails = !captcha && busy !== "captcha";
 
   return (
-    <section className="card animate-fade-up w-full p-5">
+    <section className={`w-full p-5 ${onCancel ? "" : "card animate-fade-up"}`}>
       <div className="flex items-start justify-between gap-3">
-        <h3 className="text-[22px] font-bold leading-tight tracking-[-0.02em] text-ink">University login</h3>
-        {onCancel && busy !== "login" && (
-          <button onClick={onCancel} aria-label="Cancel" className="press -mr-2 -mt-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-soft">
+        <h3 className="text-[22px] font-bold leading-tight tracking-[-0.02em] text-ink">{onCancel && !askDetails ? "Get your latest marks" : "University login"}</h3>
+        {onCancel && (
+          <button onClick={onCancel} aria-label={reading ? "Hide" : "Not now"} className="press -mr-2 -mt-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-soft">
             <HiXMark className="h-6 w-6" />
           </button>
         )}
       </div>
-      <p className="mt-1 text-[15px] leading-snug text-ink-soft">{busy === "login" ? "Reading slowly so the university website keeps working. Don't browse it until this finishes" : "Close the university website while this runs"}</p>
+      <p className="mt-1 text-[15px] leading-snug text-ink-soft">{busy === "login" ? "You can hide this and keep using the app. Don't open the university website until it finishes" : "Type the captcha to log in. Close the university website first"}</p>
 
       <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3">
         {askDetails ? (

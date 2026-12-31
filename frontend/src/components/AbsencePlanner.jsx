@@ -38,14 +38,10 @@ export default function AbsencePlanner({ person, subjects, target, now, plain })
   });
   const counted = plan.filter((p) => p.known);
   const canCount = new Set(counted.map((p) => p.code));
-  const sum = (key) => counted.reduce((t, p) => ({ delivered: t.delivered + p[key].delivered, attended: t.attended + p[key].attended }), { delivered: 0, attended: 0 });
-  const overall = { from: percent(sum("current")), to: percent(sum("after")), best: percent(sum("attendAll")) };
-  // The bar follows the chosen class, or adds everything up
-  const chosen = filter && plan.find((p) => p.code === filter);
-  const bar = chosen?.known
-    ? { name: getSubjectName(filter), misses: chosen.misses, from: percent(chosen.current), to: percent(chosen.after), best: percent(chosen.attendAll) }
-    : { name: "Overall", misses: missed.length, ...overall };
   const affected = counted.filter((p) => p.misses > 0);
+  // The bar has room for two subjects: the ones tapped last (a Set keeps that order)
+  const codeOf = new Map(all.map((c) => [c.id, c.code]));
+  const recent = [...new Set([...absent].reverse().map((id) => codeOf.get(id)).filter(Boolean))].map((code) => affected.find((p) => p.code === code)).filter(Boolean);
 
   const setMany = (classes, on) =>
     setAbsent((prev) => {
@@ -157,16 +153,20 @@ export default function AbsencePlanner({ person, subjects, target, now, plain })
       )}
 
       {/* Stays in view while tapping boxes */}
-      <div role="status" className={`sticky bottom-[92px] z-10 flex items-center justify-between gap-3 rounded-[22px] px-5 py-3.5 text-white shadow-lg transition-colors duration-300 ${bar.misses && bar.to < target ? "bg-[#A81F2A]" : "bg-ink"}`}>
-        <div className="min-w-0">
-          <p className="truncate text-[14px] font-medium">{bar.name}, {bar.misses ? `missing ${bar.misses}` : "attending all"}</p>
-          <Change from={bar.from} to={bar.to} className="text-[21px]" />
-          {bar.misses > 0 && <p className="text-[14px] font-medium">Costs you {(bar.best - bar.to).toFixed(1)} points</p>}
-        </div>
-        {missed.length > 0 && (
+      {recent.length > 0 && (
+        <div role="status" className={`sticky bottom-[92px] z-10 flex items-center justify-between gap-3 rounded-[22px] px-5 py-3.5 text-white shadow-lg transition-colors duration-300 ${recent.slice(0, 2).some((p) => percent(p.after) < target) ? "bg-[#A81F2A]" : "bg-ink"}`}>
+          <div className="flex min-w-0 flex-col gap-2">
+            {recent.slice(0, 2).map((p) => (
+              <div key={p.code}>
+                <p className="truncate text-[14px] font-medium">{getSubjectName(p.code)}, missing {p.misses}</p>
+                <Change from={percent(p.current)} to={percent(p.after)} className="text-[19px]" />
+              </div>
+            ))}
+            {recent.length > 2 && <p className="text-[14px] font-medium">{recent.length - 2} more below</p>}
+          </div>
           <button onClick={() => setAbsent(new Set())} className="press h-11 shrink-0 rounded-full bg-white/20 px-4 text-[15px] font-semibold">Clear</button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

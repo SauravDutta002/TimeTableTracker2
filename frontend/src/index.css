@@ -115,6 +115,11 @@ body {
 @keyframes grow-in { from { opacity: 0; transform: scaleX(0.4); } }
 .grow-in { transform-origin: left; animation: grow-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards; }
 
+.sheet::backdrop { background: rgb(20 23 31 / 0.45); animation: sheet-fade 0.25s ease both; }
+.sheet[open] { animation: sheet-up 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes sheet-fade { from { opacity: 0; } }
+
 /* A small overshoot, shared by everything that slides or pops */
 .spring { transition-timing-function: cubic-bezier(0.34, 1.45, 0.5, 1); }
 
