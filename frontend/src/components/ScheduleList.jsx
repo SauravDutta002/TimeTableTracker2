@@ -1,19 +1,12 @@
 import { PERIODS } from "../data/timetable.js";
-import { minutesToLabel, timeToMinutes, STATUS_META, getSubjectName } from "../utils/schedule.js";
-
-const TYPE_BAR = {
-  class: "bg-rose-400",
-  lab: "bg-purple-400",
-  lunch: "bg-amber-400",
-  free: "bg-emerald-400",
-};
+import { minutesToLabel, timeToMinutes, getSubjectName } from "../utils/schedule.js";
 
 export default function ScheduleList({ person, day, isToday, nowMin }) {
   const daySchedule = person.schedule[day];
 
   if (!daySchedule) {
     return (
-      <div className="rounded-[24px] bg-white/40 p-6 text-center text-emerald-950/50">
+      <div className="py-6 text-center italic text-emerald-950/70">
         No college on {day}
       </div>
     );
@@ -25,49 +18,31 @@ export default function ScheduleList({ person, day, isToday, nowMin }) {
 
   if (rows.length === 0) {
     return (
-      <div className="rounded-[24px] bg-white/40 p-6 text-center text-emerald-950/50">
+      <div className="py-6 text-center italic text-emerald-950/70">
         No college on {day}
       </div>
     );
   }
 
   return (
-    <div className="comic-card flex flex-col divide-y divide-emerald-950/15 overflow-hidden">
+    <ol className="divide-y divide-emerald-950/20 border-y border-emerald-950/20">
       {rows.map(({ period, slot, i }) => {
         const start = timeToMinutes(period.start);
-        const end = timeToMinutes(period.end);
-        const isCurrent = isToday && nowMin >= start && nowMin < end;
-        const meta = STATUS_META[slot.type];
+        const isCurrent = isToday && nowMin >= start && nowMin < timeToMinutes(period.end);
+        const isFree = slot.type === "free";
+        const details = [slot.faculty !== "Staff" && slot.faculty, slot.room.replace("Block-", ""), slot.type === "lab" && "Lab"];
 
         return (
-          <div
-            key={i}
-            style={{ animationDelay: `${i * 45}ms` }}
-            className={`animate-fade-up flex items-center gap-3 p-3 transition-colors ${
-              isCurrent ? "bg-[#F7DE8B]" : "bg-white"
-            }`}
-          >
-            <div className={`h-9 w-1 shrink-0 rounded-full ${TYPE_BAR[slot.type]}`} />
-            <div className="w-[64px] shrink-0 text-[12px] leading-tight text-emerald-950/65">
-              {minutesToLabel(start)}
-            </div>
+          <li key={i} className={`flex gap-4 py-3 ${isCurrent ? "-mx-4 bg-emerald-950 px-4 text-white" : "text-emerald-950"}`}>
+            <span className="w-[72px] shrink-0 pt-0.5 text-[13px] tabular-nums opacity-75">{minutesToLabel(start)}</span>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[15px] font-medium text-emerald-950">{getSubjectName(slot.subject)}</p>
-              <p className="truncate text-[12px] text-emerald-950/60">
-                {slot.faculty
-                  ? `${slot.faculty}${slot.room ? ` · ${slot.room}` : ""}`
-                  : slot.room || meta.label}
-                {slot.type === "lab" ? " · Lab" : ""}
-              </p>
+              <p className={`text-[17px] leading-snug ${isFree ? "italic opacity-70" : ""}`}>{isFree ? "Free" : getSubjectName(slot.subject)}</p>
+              {!isFree && <p className="mt-0.5 text-[13px] opacity-75">{details.filter(Boolean).join(", ")}</p>}
             </div>
-            {isCurrent && (
-              <span className="shrink-0 rounded-full bg-[#CF3B32] px-2 py-1 text-[10px] font-bold text-white">
-                NOW
-              </span>
-            )}
-          </div>
+            {isCurrent && <span className="shrink-0 pt-0.5 text-[13px]">Now</span>}
+          </li>
         );
       })}
-    </div>
+    </ol>
   );
 }

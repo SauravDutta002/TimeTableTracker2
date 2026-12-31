@@ -46,31 +46,21 @@ function ReadingDog() {
   );
 }
 
-export function Bird({ className = "", size = 24 }) {
+/** Small picture for empty screens: public/snoopy/empty.png, or the drawing without it. */
+export function SleepyBeagle() {
+  const [missing, setMissing] = useState(false);
+  if (!missing) {
+    return <img src="/snoopy/empty.png" alt="" className="ink-picture h-28 w-auto" onError={() => setMissing(true)} />;
+  }
   return (
-    <svg viewBox="0 0 32 32" width={size} height={size} className={className} aria-hidden="true">
-      <g stroke={INK} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-        <path d="M13 7 Q10 2 7 4 M15 6 Q15 1 12 1 M17 7 Q20 3 18 1" fill="none" />
-        <path d="M8 14 Q8 6 16 6 Q23 6 23 14 Q28 15 27 21 Q25 28 16 28 Q7 27 8 14 Z" fill="#F6C945" />
-        <path className="bs-wing" d="M17 18 Q25 16 26 22 Q20 25 17 18 Z" fill="#E8B52C" />
-        <path d="M8 14 L3 16 L9 18" fill="#F08A3C" />
-        <path d="M12.5 12 V14" />
-        <path d="M14 28 V31 M19 28 V31" />
-      </g>
-    </svg>
-  );
-}
-
-export function SleepyBeagle({ width = 130 }) {
-  return (
-    <svg viewBox="138 48 150 60" width={width} aria-hidden="true">
+    <svg viewBox="138 48 150 60" width={130} aria-hidden="true">
       <SleepingDog />
     </svg>
   );
 }
 
-function Drawing({ busy, night, dusk }) {
-  const ground = night ? "#22304A" : dusk ? "#D9A878" : "#A9CDB0";
+function Drawing({ busy, night }) {
+  const ground = night ? "#22304A" : "#C9C5B8";
   return (
     <svg
       viewBox="85 0 260 160"
@@ -101,7 +91,7 @@ function Drawing({ busy, night, dusk }) {
 
       {busy ? <ReadingDog /> : <SleepingDog />}
       {!busy && (
-        <g fill={night ? "#fff" : INK} fontFamily="'Patrick Hand', cursive">
+        <g fill={night ? "#fff" : INK} fontFamily="Literata, serif">
           <text className="bs-z" x="136" y="58" fontSize="13">z</text>
           <text className="bs-z" x="126" y="42" fontSize="17" style={{ animationDelay: "1s" }}>z</text>
           <text className="bs-z" x="114" y="24" fontSize="21" style={{ animationDelay: "2s" }}>Z</text>
@@ -117,21 +107,20 @@ function Drawing({ busy, night, dusk }) {
  */
 export default function BeagleScene({ busy = false, hour = 12, className = "" }) {
   const night = hour >= 19 || hour < 6;
-  const dusk = !night && hour >= 17;
   const [loaded, setLoaded] = useState({});
   const names = busy ? ["class"] : night ? ["night", "free"] : ["free"];
   const own = names.find((n) => loaded[n]);
 
   return (
-    <div className={`relative ${className}`} style={{ background: night ? "#34466B" : dusk ? "#F5D3AE" : "#D3E8F2" }}>
-      {!own && <Drawing busy={busy} night={night} dusk={dusk} />}
+    <div className={`ink-picture relative overflow-hidden ${className}`} style={{ background: night && !own ? "#34466B" : undefined }}>
+      {!own && <Drawing busy={busy} night={night} />}
       {names.map((n) => (
         <img
           key={n}
           src={`/snoopy/${n}.png`}
           alt=""
           onLoad={() => setLoaded((prev) => ({ ...prev, [n]: true }))}
-          className={`absolute inset-0 h-full w-full object-cover ${own === n ? "" : "hidden"}`}
+          className={`absolute inset-0 h-full w-full object-cover object-top ${own === n ? "scene-in" : "hidden"}`}
         />
       ))}
     </div>

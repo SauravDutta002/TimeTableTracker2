@@ -1,64 +1,38 @@
 import { minutesToLabel, countdownLabel, STATUS_META, getSubjectName } from "../utils/schedule.js";
 
-export default function HeroStatus({ status, isToday, dayLabel, showMascot }) {
+export default function HeroStatus({ status, isToday, dayLabel }) {
   const meta = STATUS_META[status.type] ?? STATUS_META.off;
   const isBusy = status.type === "class" || status.type === "lab";
+  const percent = Math.round((status.progress ?? 0) * 100);
 
-  const headline = isBusy ? getSubjectName(status.subject) : meta.label;
-  const subtitleParts = [];
-  if (isBusy && status.faculty && status.faculty !== "Staff") subtitleParts.push(`By ${status.faculty}`);
-  if (status.room) subtitleParts.push(status.room);
+  const details = [];
+  if (isBusy && status.faculty && status.faculty !== "Staff") details.push(status.faculty);
+  if (status.room) details.push(status.room);
   if (status.start != null && status.end != null) {
-    subtitleParts.push(`${minutesToLabel(status.start)} – ${minutesToLabel(status.end)}`);
+    details.push(`${minutesToLabel(status.start)} – ${minutesToLabel(status.end)}`);
   }
-  if (status.type === "off" && status.label && status.secondsToStart == null) {
-    subtitleParts.push(status.label);
-  }
+  if (status.type === "off" && status.label) details.push(status.label);
+  if (status.secondsToStart != null) details.push(`starts in ${countdownLabel(status.secondsToStart)}`);
 
   return (
-    <div className="px-1 pt-2">
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-medium text-emerald-900/60">
-          {isToday ? "Right now" : dayLabel}
-        </span>
-        {isToday && (
-          <span className="flex items-center gap-1.5 text-[11px] font-medium text-emerald-900/60">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#FF9187] opacity-75" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-[#FF9187]" />
-            </span>
-            LIVE
-          </span>
-        )}
-      </div>
+    <div className="pt-2">
+      <p className="text-[13px] text-emerald-950/65">{isToday ? "Right now" : dayLabel}</p>
+      <h1 className="mt-1 text-[32px] font-medium leading-[1.15] tracking-[-0.01em] text-emerald-950">
+        {isBusy ? getSubjectName(status.subject) : meta.label}
+      </h1>
+      <p className="mt-2 text-[15px] leading-relaxed tabular-nums text-emerald-950/75">{details.join(", ")}</p>
 
-      <div className="flex items-center justify-between">
-        <div className="min-w-0">
-          <h1 className="mt-1 line-clamp-2 text-[38px] font-serif leading-none text-emerald-950">
-            {headline}
-          </h1>
-
-          <p className="mt-2 text-[15px] text-emerald-950/70 font-medium">
-            {status.type === "off" && status.secondsToStart != null ? (
-              <span className="tabular-nums">
-                {subtitleParts.length > 0 && `${subtitleParts.join(" · ")} · `}
-                {status.label} · starts in {countdownLabel(status.secondsToStart)}
-              </span>
-            ) : (
-              <>
-                {subtitleParts.length > 0 ? subtitleParts.join(" · ") : meta.label}
-                {isToday && isBusy && status.secondsLeft != null && (
-                  <span className="tabular-nums text-emerald-900/50"> · {countdownLabel(status.secondsLeft)} left</span>
-                )}
-              </>
-            )}
-          </p>
-      </div>
-      </div>
-
-      {isBusy && (
-        <div className="mb-1 mt-4 h-[5px] overflow-hidden rounded-full bg-emerald-950/10">
-          <div className="h-full bg-emerald-950 transition-[width] duration-1000" style={{ width: `${(status.progress ?? 0) * 100}%` }} />
+      {/* Same idea as an e-reader's reading progress */}
+      {isToday && isBusy && (
+        <div className="mt-5">
+          <div className="relative h-px bg-emerald-950/35">
+            <div className="absolute inset-y-[-1px] left-0 bg-emerald-950" style={{ width: `${percent}%` }} />
+            <div className="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-950" style={{ left: `${percent}%` }} />
+          </div>
+          <div className="mt-3 flex justify-between text-[13px] tabular-nums text-emerald-950/65">
+            <span>{countdownLabel(status.secondsLeft)} left in {status.type}</span>
+            <span>{percent}%</span>
+          </div>
         </div>
       )}
     </div>

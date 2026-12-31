@@ -1,12 +1,25 @@
-@import url("https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;500;600;700;800&family=Patrick+Hand&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400..700;1,7..72,400..700&display=swap");
 @import "tailwindcss";
 
+/* E-ink palette. Components keep Tailwind's colour names, but every one of them
+   resolves to paper or a shade of ink, so nothing on the page is coloured. */
 @theme {
-  --font-sans: "Nunito", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Patrick Hand", "Nunito", ui-sans-serif, sans-serif;
-  /* Ink: the app uses the two darkest emerald shades for text and outlines */
-  --color-emerald-900: #2B3345;
-  --color-emerald-950: #1F2430;
+  --font-sans: "Literata", Georgia, "Times New Roman", serif;
+  --font-serif: "Literata", Georgia, "Times New Roman", serif;
+  --color-white: #F1EEE5;
+  --color-emerald-950: #1B1A18;
+  --color-emerald-900: #1B1A18;
+  --color-emerald-800: #3A3833;
+  --color-emerald-700: #3A3833;
+  --color-emerald-600: #1B1A18;
+  --color-emerald-500: #69665D;
+  --color-emerald-100: #DDD8CA;
+  --color-amber-500: #45433D;
+  --color-rose-700: #1B1A18;
+  --color-rose-500: #1B1A18;
+  --color-rose-400: #1B1A18;
+  --shadow-sm: 0 0 #0000;
+  --shadow-lg: 0 0 #0000;
 }
 
 html,
@@ -17,11 +30,12 @@ body,
 
 body {
   margin: 0;
-  background: #FBF8F1;
-  color: #1F2430;
-  font-family: "Nunito", ui-sans-serif, system-ui, sans-serif;
+  background: #F1EEE5;
+  color: #1B1A18;
+  font-family: "Literata", Georgia, "Times New Roman", serif;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+  font-variant-numeric: lining-nums;
 }
 
 * {
@@ -54,18 +68,14 @@ body {
   padding-bottom: max(env(safe-area-inset-bottom), 0px);
 }
 
-@keyframes fade-up {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+/* New content appears in a few hard steps, like an e-ink screen refreshing */
+@keyframes eink {
+  0% { opacity: 0; filter: contrast(0.4); }
+  60% { opacity: 0.7; filter: contrast(1.6); }
+  100% { opacity: 1; filter: none; }
 }
 .animate-fade-up {
-  animation: fade-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: eink 0.32s steps(4, end) backwards;
 }
 
 @keyframes float {
@@ -119,30 +129,29 @@ body {
   transform: scale(0.96);
 }
 
+/* Faint paper grain */
 .bg-ambient {
-  background: #FBF8F1;
+  background: #F1EEE5 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .1 0 0 0 0 .08 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
-/* Comic-strip panel: a thin ink border on white, nothing else. In the
-   components layer so utility classes can still override it. */
+/* A section of the page, closed by a thin rule */
 @layer components {
   .comic-card {
-    background-color: #fff;
-    border: 1.5px solid #1F2430;
-    border-radius: 5px;
+    border-bottom: 1px solid rgb(27 26 24 / 0.2);
   }
-  /* Panels that share their borders, like a printed strip */
-  .strip {
-    gap: 1.5px;
-    background-color: #1F2430;
-    border: 1.5px solid #1F2430;
-    border-radius: 5px;
-    overflow: hidden;
-  }
+}
+
+/* Pictures print in ink on the paper itself */
+.ink-picture {
+  filter: grayscale(1) contrast(1.08);
+  mix-blend-mode: multiply;
 }
 
 @keyframes bar-grow { from { transform: scaleY(0); } }
 .bar-grow { transform-origin: bottom; animation: bar-grow 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+@keyframes scene-in { from { opacity: 0; } }
+.scene-in { animation: scene-in 0.4s steps(4, end) backwards; }
 
 /* Beagle scene */
 .bs-tail, .bs-ear, .bs-breathe, .bs-nod, .bs-blink { transform-box: fill-box; }
