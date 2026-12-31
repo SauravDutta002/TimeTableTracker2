@@ -26,10 +26,16 @@ router.get('/refresh', async (req, res) => {
   try {
     const data = await fetchAllData(req.session.cuimsSession);
 
-    // An expired CUIMS session yields empty attendance instead of an error.
-    // Don't overwrite good cached data; reply as failed so the client re-logs in.
-    if (!data.attendance || !data.attendance.subjects || data.attendance.subjects.length === 0) {
-      console.log('[API] /refresh got empty attendance, treating CUIMS session as expired');
+    // Only an expired session should make the client log in again.
+    // Never overwrite good cached data with a failed fetch.
+    if (data.attendance.error && data.attendance.error !== 'SESSION_EXPIRED') {
+      return res.status(502).json({
+        success: false,
+        error: 'The university portal did not return attendance. Try again later.',
+      });
+    }
+    if (data.attendance.error) {
+      console.log('[API] /refresh: CUIMS session expired');
       return res.status(401).json({
         success: false,
         error: 'CUIMS session expired. Please login again.',

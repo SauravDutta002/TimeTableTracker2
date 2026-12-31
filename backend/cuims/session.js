@@ -46,6 +46,7 @@ class CUIMSSession {
         ...(options.headers || {}),
       },
       maxRedirects: 0,
+      timeout: 20000, // The portal sometimes hangs; fail instead of waiting forever
       validateStatus: () => true, // Don't throw on any status code
     };
 

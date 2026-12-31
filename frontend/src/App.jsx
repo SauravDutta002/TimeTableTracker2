@@ -76,18 +76,23 @@ export default function App() {
 
   // Use the auto-sync hook
   const [showUpdatedToast, setShowUpdatedToast] = useState(false);
+  const [toast, setToast] = useState({ text: 'Data updated', isError: false });
   const toastTimer = useRef(null);
-  const handleDataUpdated = useCallback(() => {
+  const showToast = useCallback((text, isError) => {
+    setToast({ text, isError });
     setShowUpdatedToast(true);
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setShowUpdatedToast(false), 2500);
+    toastTimer.current = setTimeout(() => setShowUpdatedToast(false), isError ? 4000 : 2500);
   }, []);
+  const handleDataUpdated = useCallback(() => showToast('Data updated', false), [showToast]);
+  const handleSyncError = useCallback((text) => showToast(text, true), [showToast]);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  useDataSync(cuimsToken, cuimsData, setCuimsData, setCuimsToken, handleDataUpdated);
+  useDataSync(cuimsToken, cuimsData, setCuimsData, setCuimsToken, handleDataUpdated, handleSyncError);
 
   const handleCuimsLogin = (token, data, uid, password) => {
     localStorage.setItem("cuims_token", token);
+    localStorage.removeItem("cuims_login_failed_at");
     localStorage.setItem("cuims_data", JSON.stringify(data));
     if (uid && password) {
       localStorage.setItem("cuims_creds", JSON.stringify({ uid, password }));
@@ -194,13 +199,15 @@ export default function App() {
   return (
     <>
       <div
-        className={`fixed top-3 left-1/2 z-[100] -translate-x-1/2 pointer-events-none rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-lg transition-all duration-300 ${
+        className={`fixed top-3 left-1/2 z-[100] -translate-x-1/2 pointer-events-none rounded-full px-4 py-2 text-xs font-semibold text-white shadow-lg transition-all duration-300 ${
+          toast.isError ? 'bg-amber-600' : 'bg-emerald-600'
+        } ${
           showUpdatedToast ? 'translate-y-0 opacity-100' : '-translate-y-6 opacity-0'
         }`}
         role="status"
         aria-live="polite"
       >
-        Data updated
+        {toast.text}
       </div>
       {!hasIdentified && (
         <OTPModal
@@ -458,6 +465,7 @@ export default function App() {
                     onClick={() => {
                       localStorage.removeItem("cuims_token");
                       localStorage.removeItem("cuims_data");
+                      localStorage.removeItem("cuims_creds");
                       setCuimsToken(null);
                       setCuimsData(null);
                     }}

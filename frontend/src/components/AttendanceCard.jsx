@@ -47,7 +47,9 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
     ? ((attended / simulatedDelivered) * 100) 
     : realPercentage;
     
-  const displayPercentage = percentage.toFixed(1);
+  // New semester: the portal lists the subject but no class has been marked yet
+  const noClassesYet = simulatedDelivered === 0 && realPercentage === 0;
+  const displayPercentage = noClassesYet ? '–' : `${percentage.toFixed(1)}%`;
 
   // SVG circular progress
   const radius = 25;
@@ -57,7 +59,10 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
   let colorClass = 'text-emerald-500';
   let strokeClass = 'stroke-emerald-500';
   
-  if (percentage < 75) {
+  if (noClassesYet) {
+    colorClass = 'text-emerald-950/40';
+    strokeClass = 'stroke-transparent';
+  } else if (percentage < 75) {
     colorClass = 'text-rose-500';
     strokeClass = 'stroke-rose-500';
   } else if (percentage < 90) {
@@ -71,7 +76,9 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
   let predictionMessage = "";
   let predictionSubtext = "";
   
-  if (percentage >= targetPercent) {
+  if (noClassesYet) {
+    predictionMessage = "No classes marked yet.";
+  } else if (percentage >= targetPercent) {
     // How many more can I miss?
     const extraMisses = Math.floor((attended * 100 - targetPercent * simulatedDelivered) / targetPercent);
     if (extraMisses > 0) {
@@ -117,7 +124,7 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
               strokeDashoffset={offset}
             />
           </svg>
-          <span className={`text-[11px] font-bold ${colorClass}`}>{displayPercentage}%</span>
+          <span className={`text-[11px] font-bold ${colorClass}`}>{displayPercentage}</span>
         </div>
         
         <div className="flex-1 min-w-0">

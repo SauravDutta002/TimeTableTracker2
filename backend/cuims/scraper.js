@@ -5,14 +5,36 @@ const { solveCaptcha } = require('./captcha');
 const BASE_URL = 'https://students.cuchd.in';
 const ERROR_HEAD = 'Whoops, Something broke!';
 
+function codedError(message, code) {
+  const err = new Error(message);
+  err.code = code;
+  return err;
+}
+
+/** The portal reports login errors through an injected swal('Error!', '<message>', 'error') call. */
+function getPortalError(html) {
+  const match = html.match(/swal\(\s*'Error!?'\s*,\s*'([^']*)'/i);
+  return match ? match[1].trim() : null;
+}
+
+// Captchas are 4 characters. 0/O/o look the same in the portal's font, so a
+// guess containing one is usually wrong: get a new image instead of submitting it.
+const isReliableCaptcha = (text) => /^[A-Za-z0-9]{4}$/.test(text) && !/[0Oo]/.test(text);
+
 /**
  * Login to CUIMS with auto-captcha solving.
- * Retries up to maxAttempts times if captcha is wrong.
+ * Only a wrong captcha or a network problem is retried. Any other rejection
+ * stops at once, so a bad password is never submitted repeatedly.
+ * @param maxAttempts max times the password is submitted
+ * @param maxLoads max times the login page is loaded, including skipped captchas
  */
-async function login(uid, password, maxAttempts = 5) {
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+async function login(uid, password, maxAttempts = 3, maxLoads = 10) {
+  let submitted = 0;
+  let lastError = 'could not read the captcha';
+
+  for (let load = 1; load <= maxLoads && submitted < maxAttempts; load++) {
     try {
-      console.log(`[CUIMS] Login attempt ${attempt}/${maxAttempts}...`);
+      console.log(`[CUIMS] Login page load ${load}/${maxLoads}, submitted ${submitted}/${maxAttempts}`);
       const session = new CUIMSSession();
 
       // Step 1: GET login page
@@ -50,6 +72,7 @@ async function login(uid, password, maxAttempts = 5) {
       const captchaBuffer = Buffer.from(captchaResp.data);
       const captchaText = await solveCaptcha(captchaBuffer);
       console.log(`[CUIMS]   Captcha solved: "${captchaText}"`);
+      if (!isReliableCaptcha(captchaText)) continue;
 
       // Step 5: POST password + captcha
       const pwdData = {
@@ -64,6 +87,7 @@ async function login(uid, password, maxAttempts = 5) {
       if (ev) pwdData.__EVENTVALIDATION = ev;
       if (vsg2) pwdData.__VIEWSTATEGENERATOR = vsg2;
 
+      submitted++;
       const loginResp = await session.postForm(passwordUrl, pwdData);
 
       if ([301, 302, 303, 307, 308].includes(loginResp.status)) {
@@ -71,9 +95,7 @@ async function login(uid, password, maxAttempts = 5) {
         
         // If it redirects back to the login page, it failed
         if (dashUrl === '/' || dashUrl.toLowerCase().includes('login')) {
-            const err = new Error('Incorrect UID or password');
-            err.code = 'INCORRECT_CREDENTIALS';
-            throw err;
+            throw codedError('The university portal sent us back to the login page', 'LOGIN_REJECTED');
         }
 
         if (dashUrl.startsWith('/')) dashUrl = BASE_URL + dashUrl;
@@ -87,9 +109,7 @@ async function login(uid, password, maxAttempts = 5) {
 
         // If the resulting dashboard is actually just the login page again
         if (dashResp.data.includes('txtLoginPassword') || dashResp.data.includes('btnNext')) {
-            const err = new Error('Incorrect UID or password');
-            err.code = 'INCORRECT_CREDENTIALS';
-            throw err;
+            throw codedError('The university portal sent us back to the login page', 'LOGIN_REJECTED');
         }
 
         session.dashHtml = dashResp.data; // Save dashboard HTML
@@ -97,42 +117,23 @@ async function login(uid, password, maxAttempts = 5) {
         return session;
       }
 
-      // Status 200 might mean wrong password
-      if (loginResp.status === 200) {
-        const htmlString = loginResp.data.toLowerCase();
-        
-        // If we are still on the login page (we can see the login form elements)
-        const isStillLoginPage = htmlString.includes('txtloginpassword') || htmlString.includes('btnlogin') || htmlString.includes('txtuserid');
-
-        if (isStillLoginPage) {
-          if (htmlString.includes('captcha') || htmlString.includes('invalid verification code')) {
-            // It's a captcha error, throw to retry
-            throw new Error('Captcha incorrect');
-          } else {
-            const err = new Error('Incorrect UID or password');
-            err.code = 'INCORRECT_CREDENTIALS';
-            throw err;
-          }
-        }
-        
-        // If it's not the login page, but status is 200, it's very weird, but let's throw an error to be safe if it doesn't look like a success
-        throw new Error('Unexpected 200 response on login');
+      // No redirect: the portal re-rendered the login page with an error message
+      const message = getPortalError(String(loginResp.data));
+      if (message && /captcha|verification code/i.test(message)) {
+        throw new Error(message);
       }
-
+      if (message && /password|user\s*id|credential/i.test(message)) {
+        throw codedError(message, 'INCORRECT_CREDENTIALS');
+      }
+      throw codedError(message || `Unexpected login response (${loginResp.status})`, 'LOGIN_REJECTED');
     } catch (err) {
-      if (err.code === 'INCORRECT_CREDENTIALS') throw err;
-      if (attempt === maxAttempts) {
-        const error = new Error(`Login failed after ${maxAttempts} attempts: ${err.message}`);
-        error.code = 'LOGIN_FAILED';
-        throw error;
-      }
-      console.log(`[CUIMS]   Attempt ${attempt} error: ${err.message}`);
+      if (err.code === 'INCORRECT_CREDENTIALS' || err.code === 'LOGIN_REJECTED') throw err;
+      lastError = err.message;
+      console.log(`[CUIMS]   Load ${load} error: ${err.message}`);
     }
   }
-  
-  const error = new Error(`Login failed: Exceeded maximum attempts`);
-  error.code = 'LOGIN_FAILED';
-  throw error;
+
+  throw codedError(`Login failed: ${lastError}. Please try again in a few minutes.`, 'LOGIN_FAILED');
 }
 
 /**
@@ -182,8 +183,16 @@ async function getHomeSummary(session) {
   const resp = await session.postRaw(BASE_URL + '/StudentHome.aspx/DisplaySubjectDetails', '{}', 'application/json', {
     headers: { Referer: BASE_URL + '/StudentHome.aspx', 'X-Requested-With': 'XMLHttpRequest' },
   });
-  const d = JSON.parse(resp.data).d;
-  const $ = cheerio.load(String(d));
+  let d;
+  try {
+    d = JSON.parse(resp.data).d;
+  } catch {
+    // A logged-in session always gets JSON here; a page or redirect means it expired
+    if (resp.status >= 500) throw new Error(`Portal error ${resp.status} fetching attendance`);
+    throw codedError('CUIMS session expired', 'SESSION_EXPIRED');
+  }
+  if (typeof d !== 'string') throw codedError('CUIMS session expired', 'SESSION_EXPIRED');
+  const $ = cheerio.load(d);
   const subjects = [];
   $('table tr').each((_, tr) => {
     const tds = $(tr).find('td');
@@ -208,7 +217,7 @@ async function getAttendance(session) {
   const resp = await session.get(url);
 
   const location = String(resp.headers.location || '');
-  if ([301, 302, 303, 307, 308].includes(resp.status) && /error|login/i.test(location)) {
+  if ([301, 302, 303, 307, 308].includes(resp.status)) {
     console.log(`[CUIMS] Attendance page redirected to ${location}`);
     return getHomeSummary(session);
   }
@@ -225,7 +234,7 @@ async function getAttendance(session) {
 
   if (!sessionId || !reportId) {
     console.log('[CUIMS] Failed to find reportId.');
-    return { subjects: [], sessionId: null, reportId: null };
+    return getHomeSummary(session);
   }
 
   // Fetch JSON attendance data
@@ -525,7 +534,7 @@ async function fetchAllData(session) {
     getProfile(session).catch(() => ({ name: 'Unknown' })),
     getAttendance(session).catch((err) => {
       console.log('[CUIMS] getAttendance failed:', err.message);
-      return { subjects: [], sessionId: null, reportId: null };
+      return { subjects: [], sessionId: null, reportId: null, error: err.code || 'FETCH_FAILED' };
     }),
   ]);
 

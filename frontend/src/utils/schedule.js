@@ -11,6 +11,18 @@ export const SUBJECT_MAP = {
   "24SMT-341": "Probability and Statistics",
   "24TDP-311": "Soft Skills-III",
   "24TDT-312": "Aptitude-III",
+  "24CSH-306": "Statistical Methods for AI",
+  "24CSH-307": "System Design",
+  "24CSH-335": "Software Design in C++",
+  "24CSH-351": "Prompt Engineering",
+  "24CSH-352": "SDET Automation",
+  "24CSP-309": "Competitive Coding-III",
+  "24CSP-310": "Advanced Database Management System",
+  "24CSR-308": "Capstone Project - I",
+  "24CST-307": "Theory of Computation",
+  "24GPT-221": "General Proficiency-3",
+  "24TDP-361": "Soft Skills-IV",
+  "24TDT-362": "Aptitude-IV",
 };
 
 export function getSubjectName(subject) {
