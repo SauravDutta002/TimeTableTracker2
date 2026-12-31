@@ -27,20 +27,39 @@ import InstallPrompt from "./components/InstallPrompt.jsx";
 import OTPModal from "./components/OTPModal.jsx";
 import Login from "./pages/Login.jsx";
 import AttendanceCard from "./components/AttendanceCard.jsx";
+import AbsencePlanner from "./components/AbsencePlanner.jsx";
 import MarksCard from "./components/MarksCard.jsx";
 import CgpaCard from "./components/CgpaCard.jsx";
 import ResultsCard from "./components/ResultsCard.jsx";
 import PerformanceChart from "./components/PerformanceChart.jsx";
+// The earlier clean white look, kept as a second style
+import SimpleHeroStatus from "./components/simple/HeroStatus.jsx";
+import SimpleStatCard from "./components/simple/StatCard.jsx";
+import SimpleDaySelector from "./components/simple/DaySelector.jsx";
+import SimplePersonToggle from "./components/simple/PersonToggle.jsx";
+import SimpleDayTimeline from "./components/simple/DayTimeline.jsx";
+import SimpleScheduleList from "./components/simple/ScheduleList.jsx";
+import SimpleTogetherView from "./components/simple/TogetherView.jsx";
+import SimpleBottomNav from "./components/simple/BottomNav.jsx";
+import SimpleResultsCard from "./components/simple/ResultsCard.jsx";
 import { parvaazGreeting, simpleGreeting } from "./data/greetings.js";
+import useUiStyle from "./hooks/useUiStyle.js";
 import useDataSync from "./hooks/useDataSync.js";
 import { BACKGROUND_ALERTS } from "./config.js";
 import { enablePush, pushEnabled, pushSupported, serverLogout } from "./utils/push.js";
-import { HiAcademicCap, HiClock, HiUser, HiOutlineAdjustmentsHorizontal, HiOutlineMinus, HiOutlinePlus } from 'react-icons/hi2';
+import { HiAcademicCap, HiClock, HiSwatch, HiUser, HiOutlineAdjustmentsHorizontal, HiOutlineMinus, HiOutlinePlus } from 'react-icons/hi2';
 
 const REAL_TODAY = todayKey();
 const DEFAULT_DAY = DAYS.includes(REAL_TODAY) ? REAL_TODAY : "Mon";
 
+// "PreviousSession-26271" -> "Previous session"
+const sessionLabel = (name) => {
+  const words = name.replace(/-?\d+$/, "").replace(/([a-z])([A-Z])/g, "$1 $2").trim();
+  return words ? words[0] + words.slice(1).toLowerCase() : name;
+};
+
 export default function App() {
+  const [simple, toggleStyle] = useUiStyle();
   const [now, setNow] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState(DEFAULT_DAY);
   const [activeTab, setActiveTab] = useState(() => localStorage.getItem("active_tab") || "today");
@@ -54,6 +73,7 @@ export default function App() {
   const [activeSession, setActiveSession] = useState(null);
   const [globalTarget, setGlobalTarget] = useState(() => Number(localStorage.getItem("global_target")) || 75);
   const [showFilter, setShowFilter] = useState(false);
+  const [attendanceView, setAttendanceView] = useState("now");
 
   // Initialize active session when data loads
   useEffect(() => {
@@ -216,8 +236,51 @@ export default function App() {
 
   const heroBlock = freeNowBlock ?? upcomingBlocks[0] ?? null;
 
-  const dateLabel = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const dateLabel = now.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
   const { greeting, compliment } = viewer === "friend" ? parvaazGreeting(now) : simpleGreeting(now);
+
+  const heroDayLabel = `${selectedDay} at ${minutesToLabel(previewSeconds / 60)}`;
+  const Days = simple ? SimpleDaySelector : DaySelector;
+  const Stat = simple ? SimpleStatCard : StatCard;
+  const Timeline = simple ? SimpleDayTimeline : DayTimeline;
+  const Together = simple ? SimpleTogetherView : TogetherView;
+  const Results = simple ? SimpleResultsCard : ResultsCard;
+  const Nav = simple ? SimpleBottomNav : BottomNav;
+
+  const topBar = (
+    <div className="flex items-start justify-between gap-3">
+      <div className="min-w-0">
+        <h2 className="text-[24px] max-[360px]:text-[21px] font-bold leading-tight tracking-[-0.02em]">
+          {greeting}
+        </h2>
+        {compliment && (
+          <p className="mt-0.5 text-[15px] font-medium leading-snug">{compliment}</p>
+        )}
+        <p className="mt-0.5 text-[15px] font-medium">{dateLabel}</p>
+      </div>
+      <div className="flex shrink-0 gap-2 max-[360px]:gap-1.5">
+        <button
+          onClick={toggleStyle}
+          aria-label={simple ? "Switch to the colourful look" : "Switch to the simple look"}
+          title={simple ? "Colourful look" : "Simple look"}
+          className={`press flex h-11 w-11 max-[360px]:h-10 max-[360px]:w-10 items-center justify-center rounded-full ${simple ? "bg-accent-soft text-accent" : "bg-white/20 text-white"}`}
+        >
+          <HiSwatch className="h-6 w-6" />
+        </button>
+        {Object.values(PEOPLE).map((p) => (
+          <button
+            key={p.id}
+            onClick={() => setViewer(p.id)}
+            className={`press flex h-11 w-11 max-[360px]:h-10 max-[360px]:w-10 items-center justify-center rounded-full text-[15px] font-semibold transition-colors ${
+              viewer === p.id ? (simple ? "bg-ink text-white" : "bg-white text-ink") : simple ? "bg-ink/[0.06] text-ink" : "bg-white/20 text-white"
+            }`}
+          >
+            {p.initials}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <>
@@ -242,47 +305,27 @@ export default function App() {
         />
       )}
       <div className="min-h-screen bg-page">
-        <SkyHeader now={now} compact={activeTab !== "today"}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-[24px] font-bold leading-tight tracking-[-0.02em]">
-              {greeting}
-            </h2>
-            {compliment && (
-              <p className="mt-0.5 text-[15px] font-medium leading-snug">{compliment}</p>
-            )}
-            <p className="mt-0.5 text-[15px] font-medium">{dateLabel}</p>
-          </div>
-          <div className="flex shrink-0 gap-2">
-            {Object.values(PEOPLE).map((p) => (
-              <button
-                key={p.id}
-                onClick={() => setViewer(p.id)}
-                className={`press flex h-11 w-11 items-center justify-center rounded-full text-[15px] font-semibold transition-colors ${
-                  viewer === p.id ? "bg-white text-ink" : "bg-white/20 text-white"
-                }`}
-              >
-                {p.initials}
-              </button>
-            ))}
-          </div>
-        </div>
-        {activeTab === "today" && (
-          <HeroStatus status={primaryStatus} isToday={isViewingToday} dayLabel={`${selectedDay} at ${minutesToLabel(previewSeconds / 60)}`} />
+        {simple ? (
+          <header className="safe-top mx-auto w-full max-w-md px-4 pb-1 text-ink">{topBar}</header>
+        ) : (
+          <SkyHeader now={now} compact={activeTab !== "today"}>
+            {topBar}
+            {activeTab === "today" && <HeroStatus status={primaryStatus} isToday={isViewingToday} dayLabel={heroDayLabel} />}
+          </SkyHeader>
         )}
-        </SkyHeader>
         <div className="mx-auto flex w-full max-w-md flex-col px-4 pb-32 pt-4">
 
         <InstallPrompt />
 
         {(activeTab === "today" || activeTab === "schedule") && (
-          <DaySelector selectedDay={selectedDay} todayKey={realToday} onSelect={setSelectedDay} />
+          <Days selectedDay={selectedDay} todayKey={realToday} onSelect={setSelectedDay} />
         )}
 
         {activeTab === "today" && (
           <div key="today" className="animate-fade-up mt-4 flex flex-col gap-3">
+            {simple && <SimpleHeroStatus status={primaryStatus} isToday={isViewingToday} dayLabel={heroDayLabel} />}
             <div className="grid grid-cols-2 gap-3">
-              <StatCard
+              <Stat
                 label={secondaryPerson.name}
                 tone={secondaryStatus.type === "class" || secondaryStatus.type === "lab" ? "coral" : "green"}
                 icon={secondaryStatus.type === "class" || secondaryStatus.type === "lab" ? HiAcademicCap : HiUser}
@@ -297,8 +340,9 @@ export default function App() {
                       : null
                 }
               />
-              <StatCard
+              <Stat
                 label="Free together"
+                accent={!!freeNowBlock}
                 tone={freeNowBlock ? "live" : "yellow"}
                 icon={HiClock}
                 value={freeNowBlock ? "Now" : heroBlock ? minutesToLabel(heroBlock.start) : isViewingToday ? "Not today" : "None"}
@@ -312,7 +356,7 @@ export default function App() {
               />
             </div>
 
-            <DayTimeline
+            <Timeline
               key={selectedDay}
               people={[primaryPerson, secondaryPerson]}
               day={selectedDay}
@@ -324,6 +368,12 @@ export default function App() {
 
         {activeTab === "schedule" && (
           <div key="schedule" className="animate-fade-up mt-4 flex flex-col gap-3">
+            {simple ? (
+              <>
+                <SimplePersonToggle people={PEOPLE} active={viewer} onChange={setViewer} />
+                <SimpleScheduleList person={PEOPLE[viewer]} day={selectedDay} isToday={isViewingToday} nowMin={nowMin} />
+              </>
+            ) : (
             <ScheduleList
               toggle={<PersonToggle people={PEOPLE} active={viewer} onChange={setViewer} />}
               person={PEOPLE[viewer]}
@@ -332,12 +382,13 @@ export default function App() {
               onSelectDay={setSelectedDay}
               nowMin={nowMin}
             />
+            )}
           </div>
         )}
 
         {activeTab === "together" && (
           <div key="together" className="animate-fade-up">
-            <TogetherView
+            <Together
               you={PEOPLE.you}
               friend={PEOPLE.friend}
               todayKey={realToday}
@@ -415,7 +466,25 @@ export default function App() {
                   </div>
                 )}
 
-                {Array.isArray(cuimsData?.attendance?.subjects) ? (
+                <div className="relative flex rounded-[18px] bg-white p-1">
+                  <span className="spring absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-[14px] bg-accent transition-transform duration-500" style={{ transform: `translateX(${attendanceView === "plan" ? 100 : 0}%)` }} />
+                  {[["now", "My attendance"], ["plan", "Plan absences"]].map(([id, label]) => (
+                    <button key={id} onClick={() => setAttendanceView(id)} aria-pressed={attendanceView === id} className={`relative h-11 flex-1 text-[15px] font-semibold transition-colors duration-300 ${attendanceView === id ? "text-white" : "text-ink-soft"}`}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {attendanceView === "plan" ? (
+                  // The logged-in student's own timetable, whoever is being viewed
+                  <AbsencePlanner
+                    person={PEOPLE[localStorage.getItem("user_identity")] ?? PEOPLE.you}
+                    subjects={cuimsData?.attendance?.subjects ?? []}
+                    target={globalTarget}
+                    now={now}
+                    plain={simple}
+                  />
+                ) : Array.isArray(cuimsData?.attendance?.subjects) ? (
                   cuimsData.attendance.subjects.length > 0 ? (
                     cuimsData.attendance.subjects.map((subj, idx) => {
                       const fullRecord = cuimsData.attendance.fullAttendance?.find(f => f.title === subj.Title);
@@ -424,6 +493,7 @@ export default function App() {
                           key={subj.EncryptCode || idx} 
                           subject={subj} 
                           index={idx} 
+                          plain={simple}
                           targetPercent={globalTarget} 
                           fullRecords={fullRecord?.records || null}
                           isLoadingFull={loadingFullAttendance}
@@ -469,7 +539,7 @@ export default function App() {
                   </button>
                 </div>
                 
-                {cuimsData?.results?.semesters?.length > 0 ? <ResultsCard results={cuimsData.results} /> : (
+                {cuimsData?.results?.semesters?.length > 0 ? <Results results={cuimsData.results} /> : (
                   <>
                     <section className="card p-5">
                       <h3 className="text-[17px] font-semibold text-ink">Your results haven't loaded yet</h3>
@@ -498,8 +568,7 @@ export default function App() {
                             : "bg-white text-emerald-950/70 ring-1 ring-emerald-950/15"
                         }`}
                       >
-                        {sess.name}
-                        {sess.isCurrent && " ●"}
+                        {sessionLabel(sess.name)}
                       </button>
                     ))}
                   </div>
@@ -523,7 +592,7 @@ export default function App() {
         )}
       </div>
 
-      <BottomNav active={activeTab} onChange={setActiveTab} />
+      <Nav active={activeTab} onChange={setActiveTab} />
     </div>
     </>
   );

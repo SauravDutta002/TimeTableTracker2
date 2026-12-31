@@ -22,7 +22,7 @@ body,
 
 body {
   margin: 0;
-  background: #F1F5FD;
+  background: var(--color-page);
   color: #14171F;
   font-family: "Figtree", -apple-system, "Segoe UI", system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
@@ -50,7 +50,16 @@ body {
   display: none;
 }
 
+[data-ui="simple"] {
+  --color-page: #F4F5F7;
+  --color-line: #E7E9ED;
+}
+
 @layer components {
+  [data-ui="simple"] .card {
+    border-radius: 20px;
+    box-shadow: 0 1px 2px rgb(20 23 31 / 0.05);
+  }
   .card {
     background-color: #fff;
     border-radius: 24px;

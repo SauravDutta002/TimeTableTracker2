@@ -1,8 +1,6 @@
 import { useState } from "react";
-import RadarChart from "./RadarChart.jsx";
-import { deep, GRADE_COLORS, GRADE_POINTS, tint } from "../utils/colors.js";
-
-const RINGS = [["C", 0.5], ["B", 0.7], ["A+", 1]].map(([label, at]) => ({ label, at }));
+import GradeRadar from "./GradeRadar.jsx";
+import { deep, GRADE_COLORS, tint } from "../utils/colors.js";
 
 /** Official results from the portal: CGPA, SGPA per semester and every subject's grade. */
 export default function ResultsCard({ results }) {
@@ -10,10 +8,6 @@ export default function ResultsCard({ results }) {
   const [selected, setSelected] = useState(null);
   const current = semesters.find((s) => s.semester === selected) ?? semesters[semesters.length - 1];
   const credits = current.subjects.reduce((sum, s) => sum + (s.credits || 0), 0);
-
-  const graded = current.subjects
-    .filter((s) => s.grade in GRADE_POINTS)
-    .map((s) => ({ name: s.name, value: GRADE_POINTS[s.grade] / 10, label: s.grade, color: GRADE_COLORS[s.grade] }));
 
   return (
     <>
@@ -44,7 +38,7 @@ export default function ResultsCard({ results }) {
         </div>
       </section>
 
-      <RadarChart key={`radar${current.semester}`} title={`Semester ${current.semester} grades`} points={graded} rings={RINGS} />
+      <GradeRadar semester={current} />
 
       <section key={current.semester} className="card animate-fade-up">
         <div className="flex items-baseline justify-between px-5 pb-1 pt-5">

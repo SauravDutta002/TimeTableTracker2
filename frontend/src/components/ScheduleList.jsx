@@ -79,7 +79,7 @@ function DayView({ blocks, nowMin }) {
               </div>
               {!free && long && (
                 <p className="flex justify-between text-[14px] font-semibold tabular-nums">
-                  <span>{b.type === "lab" ? "Lab" : "Class"}, {durationLabel(b.end - b.start)}</span>
+                  <span>{b.type === "lab" ? "Lab" : "Class"}<span className="max-[360px]:hidden">, {durationLabel(b.end - b.start)}</span></span>
                   <span>Until {minutesToLabel(b.end)}</span>
                 </p>
               )}
