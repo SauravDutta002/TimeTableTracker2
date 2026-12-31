@@ -1,5 +1,4 @@
 const express = require('express');
-const push = require('../push');
 
 const router = express.Router();
 
@@ -17,18 +16,6 @@ function requireSession(sessions) {
     next();
   };
 }
-
-/** Push notification setup: public key, then register this device. */
-router.get('/push/key', (req, res) => res.json({ success: true, key: push.publicKey }));
-
-router.post('/push/subscribe', (req, res) => {
-  const { subscription, password } = req.body;
-  if (typeof password !== 'string' || !password || !push.isValidSubscription(subscription)) {
-    return res.status(400).json({ success: false, error: 'Invalid subscription' });
-  }
-  push.subscribe(req.session, password, subscription);
-  res.json({ success: true });
-});
 
 /**
  * GET /api/refresh and /api/attendance/full

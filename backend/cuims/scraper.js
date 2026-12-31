@@ -1,6 +1,5 @@
 const cheerio = require('cheerio');
 const CUIMSSession = require('./session');
-const { solveCaptcha } = require('./captcha');
 
 const BASE_URL = 'https://students.cuchd.in';
 const ERROR_HEAD = 'Whoops, Something broke!';
@@ -16,10 +15,6 @@ function getPortalError(html) {
   const match = html.match(/swal\(\s*'Error!?'\s*,\s*'([^']*)'/i);
   return match ? match[1].trim() : null;
 }
-
-// Captchas are 4 characters. 0/O/o look the same in the portal's font, so a
-// guess containing one is usually wrong: get a new image instead of submitting it.
-const isReliableCaptcha = (text) => /^[A-Za-z0-9]{4}$/.test(text) && !/[0Oo]/.test(text);
 
 /**
  * The portal answers a few page loads in quick succession by emptying the menu
@@ -141,34 +136,6 @@ async function finishLogin({ session, passwordUrl, fields }, password, captchaTe
   return session;
 }
 
-/**
- * Login that reads the captcha itself. Only the optional background checks in
- * push.js use it; the app always asks the student to type the captcha.
- * Only a wrong captcha or a network problem is retried.
- * @param maxAttempts max times the password is submitted
- * @param maxLoads max times the login page is loaded, including skipped captchas
- */
-async function login(uid, password, maxAttempts = 3, maxLoads = 10) {
-  let submitted = 0;
-  let lastError = 'could not read the captcha';
-
-  for (let load = 1; load <= maxLoads && submitted < maxAttempts; load++) {
-    try {
-      const pending = await startLogin(uid);
-      const captchaText = await solveCaptcha(pending.captcha);
-      if (!isReliableCaptcha(captchaText)) continue;
-      submitted++;
-      return await finishLogin(pending, password, captchaText);
-    } catch (err) {
-      if (err.code && err.code !== 'WRONG_CAPTCHA' && !/^E[A-Z]+/.test(err.code)) throw err;
-      lastError = err.message;
-      console.log(`[CUIMS] Login page load ${load}: ${err.message}`);
-    }
-  }
-
-  throw codedError(`Login failed: ${lastError}. Please try again in a few minutes.`, 'LOGIN_FAILED');
-}
-
 /** End the session on the portal, as its own Log out button does. */
 async function logout(session) {
   await session.postRaw(BASE_URL + '/StudentHome.aspx/Logout', '{}', 'application/json; charset=utf-8', {
@@ -193,9 +160,12 @@ async function postReport(name, payload) {
 
 const isReportId = (value) => typeof value === 'string' && /^[\w+/=.-]{1,200}$/.test(value);
 
+/** Class counts for every subject. */
+const readSummary = ({ reportId, sessionId }) => postReport('GetReport', `{UID:'${reportId}',Session:'${sessionId}'}`);
+
 /** Every subject's attendance, with day-wise records for subjects that have had classes. */
 async function readAttendance({ reportId, sessionId }) {
-  const subjects = await postReport('GetReport', `{UID:'${reportId}',Session:'${sessionId}'}`);
+  const subjects = await readSummary({ reportId, sessionId });
   const fullAttendance = [];
   for (const subject of subjects) {
     if (!(parseInt(subject.Total_Delv) > 0) || !isReportId(subject.EncryptCode)) continue;
@@ -363,9 +333,9 @@ async function fetchAllData(session) {
 module.exports = {
   startLogin,
   finishLogin,
-  login,
   logout,
   isReportId,
+  readSummary,
   readAttendance,
   getAttendance,
   getMarks,

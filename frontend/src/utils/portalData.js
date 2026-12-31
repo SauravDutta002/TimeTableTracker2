@@ -22,7 +22,9 @@ export function keepOldSections(oldData, newData) {
 
 export function notifyChanges(oldData, newData) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  diffCuimsData(oldData, newData).forEach((notif) => {
+  // With alerts on, the server already sends each attendance change once
+  const alerts = localStorage.getItem('push_enabled') === '1';
+  diffCuimsData(oldData, newData).filter((n) => !(alerts && n.tag?.startsWith('att-'))).forEach((notif) => {
     const options = { body: notif.body, tag: notif.tag, icon: '/icons/logo-192.png' };
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready
@@ -60,11 +62,11 @@ export function recordLogin(data) {
 /** Don't bring up the login by itself for a while. */
 export const snoozeLogin = (ms = MARKS_FRESH_MS) => localStorage.setItem('cuims_ask_after', String(Date.now() + ms));
 
-/** Should the captcha sheet come up by itself? Only with a saved login, and only when data needs one. */
-export function loginDue(data) {
-  if (!localStorage.getItem('cuims_creds') || minutesToWait() || Date.now() < updatedAt('cuims_ask_after')) return false;
-  return !data?.attendance?.reportId || Date.now() - updatedAt('cuims_marks_at') > MARKS_FRESH_MS;
-}
+/** May the captcha sheet come up by itself right now? Only with a saved login. */
+export const canAskLogin = () => !!localStorage.getItem('cuims_creds') && !minutesToWait() && Date.now() >= updatedAt('cuims_ask_after');
+
+/** Does the data need a new login? */
+export const loginDue = (data) => canAskLogin() && (!data?.attendance?.reportId || Date.now() - updatedAt('cuims_marks_at') > MARKS_FRESH_MS);
 
 /** Whole minutes left before the next login is sensible. */
 export const minutesToWait = () => Math.max(0, Math.ceil((updatedAt('cuims_wait_until') - Date.now()) / 60000));

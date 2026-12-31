@@ -1,20 +1,20 @@
 const webpush = require('web-push');
-const { login, getAttendance } = require('./cuims/scraper');
+const { readSummary } = require('./cuims/scraper');
 
 /**
- * Background attendance checks + Web Push.
+ * Attendance alerts (Web Push).
  *
- * Everything here, including the password needed to log in again, lives only in
- * memory. After a server restart the app re-registers the next time it is opened.
- *
- * To stay gentle on the portal, checks reuse one session and a new login happens
- * only when that session expires, at most once per LOGIN_GAP_MS.
+ * Checks use only the student's report id: no password, no login, no portal page
+ * loads, so they never affect the university website. Everything lives in memory;
+ * after a restart each phone registers again the next time the app is opened.
  */
-const POLL_MS = 15 * 60 * 1000;
-const LOGIN_GAP_MS = 60 * 60 * 1000;
-const MAX_LOGIN_FAILURES = 3;
+const POLL_MS = Number(process.env.ALERT_POLL_MS) || 15 * 60 * 1000;
+const KEEP_AWAKE_MS = 10 * 60 * 1000;
+const MAX_WATCHERS = 200;
+const MAX_DEVICES = 5;
+const MAX_REJECTED = 3;
 
-// Optional env keys; generated ones work too because clients re-subscribe on open.
+// Optional env keys; generated ones work too because phones re-subscribe on open.
 const vapid =
   process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY
     ? { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY }
@@ -25,9 +25,8 @@ webpush.setVapidDetails(
   vapid.privateKey
 );
 
-// UID -> { uid, password, entry, subs, last, nextLoginAt, failures, renewing }
+// reportId -> { reportId, sessionId, subs: Map(endpoint -> subscription), last, rejected }
 const watchers = new Map();
-const keyOf = (uid) => String(uid).trim().toUpperCase();
 
 // The server POSTs to the endpoint, so only accept real browser push services.
 const PUSH_HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
@@ -40,128 +39,112 @@ function isValidSubscription(sub) {
   }
 }
 
-function subscribe(entry, password, sub) {
-  const key = keyOf(entry.uid);
-  let w = watchers.get(key);
-  if (!w) {
-    w = { uid: entry.uid, subs: new Map(), last: entry.data.attendance.subjects };
-    watchers.set(key, w);
+/** Register a device. Returns false if the university doesn't know the report id. */
+async function subscribe({ reportId, sessionId }, sub, welcome) {
+  let w = watchers.get(reportId);
+  if (!w || w.sessionId !== sessionId) {
+    const last = await readSummary({ reportId, sessionId });
+    if (!last.length) return false;
+    w = { reportId, sessionId, subs: watchers.get(reportId)?.subs || new Map(), last, rejected: 0 };
+    if (!watchers.has(reportId) && watchers.size >= MAX_WATCHERS) throw new Error('Too many devices registered');
+    watchers.set(reportId, w);
   }
-  Object.assign(w, { entry, password, failures: 0, nextLoginAt: entry.loginTime + LOGIN_GAP_MS });
+  w.subs.delete(sub.endpoint);
+  if (w.subs.size >= MAX_DEVICES) w.subs.delete(w.subs.keys().next().value);
   w.subs.set(sub.endpoint, sub);
+  if (welcome) {
+    await send(w, { title: 'Attendance alerts are on', body: "You'll hear when a class is marked, within about 15 minutes", tag: 'alerts-on' }, [sub]);
+  }
+  return true;
 }
 
-function unsubscribe(uid, endpoint) {
-  const w = watchers.get(keyOf(uid));
+function unsubscribe(reportId, endpoint) {
+  const w = watchers.get(reportId);
   if (!w) return;
   w.subs.delete(endpoint);
-  if (w.subs.size === 0) watchers.delete(keyOf(uid));
+  if (w.subs.size === 0) watchers.delete(reportId);
 }
 
-async function send(w, payload) {
+async function send(w, payload, subs = [...w.subs.values()]) {
   await Promise.all(
-    [...w.subs.values()].map(async (sub) => {
+    subs.map(async (sub) => {
       try {
         await webpush.sendNotification(sub, JSON.stringify(payload), { TTL: 12 * 60 * 60, urgency: 'high', timeout: 15000 });
       } catch (err) {
-        console.log('[Push] Send failed:', err.statusCode || err.message);
-        if (err.statusCode === 404 || err.statusCode === 410) unsubscribe(w.uid, sub.endpoint);
+        console.log('[Alerts] Send failed:', err.statusCode || err.message);
+        if (err.statusCode === 404 || err.statusCode === 410) unsubscribe(w.reportId, sub.endpoint);
       }
     })
   );
 }
 
-/** Compare class counts and describe each newly marked subject. */
-function diffAttendance(oldSubjects, newSubjects) {
+/** Compare class counts and describe each subject that changed. */
+function diffAttendance(before, after) {
+  const count = (value) => parseInt(value) || 0;
   const out = [];
-  for (const now of newSubjects) {
-    const old = oldSubjects.find((s) => s.Title === now.Title);
-    // The home-page fallback has no counts (null), so it can't be compared
-    if (!old || old.Total_Delv == null || now.Total_Delv == null) continue;
-    const held = (parseInt(now.Total_Delv) || 0) - (parseInt(old.Total_Delv) || 0);
-    if (held <= 0) continue;
-    const present = Math.min(held, Math.max(0, (parseInt(now.Total_Attd) || 0) - (parseInt(old.Total_Attd) || 0)));
-    const absent = held - present;
-    const text =
-      held === 1
-        ? present ? 'Marked Present ✅' : 'Marked Absent ❌'
-        : [present && `${present} Present ✅`, absent && `${absent} Absent ❌`].filter(Boolean).join(', ');
+  for (const now of after) {
+    const old = before.find((s) => s.Title === now.Title);
+    if (!old) continue;
+    const total = count(now.Total_Delv);
+    const attended = count(now.Total_Attd);
+    const held = total - count(old.Total_Delv);
+    const gained = attended - count(old.Total_Attd);
+    if (held < 0 || (held === 0 && gained === 0)) continue;
+
+    const present = Math.min(held, Math.max(0, gained));
+    let title;
+    if (held === 0) title = 'Attendance changed';
+    else if (held === 1) title = present ? 'Marked present ✅' : 'Marked absent ❌';
+    else title = [present && `${present} present ✅`, held - present && `${held - present} absent ❌`].filter(Boolean).join(', ');
     out.push({
-      title: 'ATTENDANCE UPDATE',
-      body: `${text}\n${now.Title}`,
-      tag: `att-${now.Title}-${parseInt(now.Total_Delv)}`,
+      title,
+      body: `${now.Title}\n${attended} of ${total} attended (${((attended / total) * 100).toFixed(1)}%)`,
+      tag: `att-${now.Title}-${total}-${attended}`,
     });
   }
   return out;
 }
 
-/** Log in again for a watched user. Returns true if the session was renewed. */
-function renew(w) {
-  if (w.renewing) return w.renewing;
-  if (Date.now() < w.nextLoginAt) return Promise.resolve(false);
-  w.nextLoginAt = Date.now() + LOGIN_GAP_MS;
-  w.renewing = (async () => {
-    try {
-      w.entry.cuimsSession = await login(w.uid, w.password, 2);
-      w.entry.loginTime = Date.now();
-      w.failures = 0;
-      return true;
-    } catch (err) {
-      w.failures++;
-      console.log(`[Push] Re-login failed: ${err.code}`);
-      if (err.code === 'INCORRECT_CREDENTIALS' || w.failures >= MAX_LOGIN_FAILURES) {
-        watchers.delete(keyOf(w.uid));
-        await send(w, {
-          title: 'Attendance alerts paused',
-          body: 'Could not log in to the university portal. Open the app to sign in again.',
-          tag: 'login-problem',
-        });
-      }
-      return false;
-    } finally {
-      w.renewing = null;
-    }
-  })();
-  return w.renewing;
-}
-
 async function check(w) {
-  let attendance;
-  try {
-    ({ attendance } = await getAttendance(w.entry.cuimsSession));
-  } catch (err) {
-    if (!['SESSION_EXPIRED', 'PORTAL_INCOMPLETE'].includes(err.code) || !(await renew(w))) return;
-    ({ attendance } = await getAttendance(w.entry.cuimsSession));
+  const subjects = await readSummary(w);
+  if (!subjects.length) {
+    // The id stopped working, for example at the end of a semester
+    if (++w.rejected < MAX_REJECTED) return;
+    watchers.delete(w.reportId);
+    await send(w, { title: 'Attendance alerts paused', body: 'Open the app and type the captcha to turn them back on', tag: 'alerts-paused' });
+    return;
   }
-  // Keep the last good counts if the portal returned nothing or only percentages
-  if (!attendance.subjects.some((s) => s.Total_Delv != null)) return;
-  const updates = diffAttendance(w.last, attendance.subjects);
-  w.last = attendance.subjects;
+  w.rejected = 0;
+  const updates = diffAttendance(w.last, subjects);
+  w.last = subjects;
   for (const update of updates) await send(w, update);
 }
 
-/** Mon-Sat, 9:00-20:00 India time */
+/** Mon-Sat, 9:00-21:00 India time */
 function isCollegeTime(ms = Date.now()) {
   const ist = new Date(ms + 5.5 * 60 * 60 * 1000);
-  return ist.getUTCDay() !== 0 && ist.getUTCHours() >= 9 && ist.getUTCHours() < 20;
+  return ist.getUTCDay() !== 0 && ist.getUTCHours() >= 9 && ist.getUTCHours() < 21;
 }
 
 async function checkAll() {
-  if (!isCollegeTime()) return;
   for (const w of [...watchers.values()]) {
-    await check(w).catch((err) => console.log('[Push] Check failed:', err.message));
+    await check(w).catch((err) => console.log('[Alerts] Check failed:', err.message));
   }
 }
 
 function start() {
   const loop = async () => {
-    await checkAll();
+    if (isCollegeTime()) await checkAll();
     setTimeout(loop, POLL_MS);
   };
   setTimeout(loop, POLL_MS);
+
+  // A free Render server sleeps without visitors and would forget the devices
+  if (process.env.RENDER_EXTERNAL_URL) {
+    setInterval(() => {
+      if (watchers.size) fetch(`${process.env.RENDER_EXTERNAL_URL}/health`).catch(() => {});
+    }, KEEP_AWAKE_MS);
+  }
 }
 
-module.exports = {
-  publicKey: vapid.publicKey, isValidSubscription, subscribe, unsubscribe, start,
-  _test: { watchers, check, diffAttendance, isCollegeTime },
-};
+module.exports = { publicKey: vapid.publicKey, isValidSubscription, subscribe, unsubscribe, start, _test: { watchers, checkAll, diffAttendance, isCollegeTime } };

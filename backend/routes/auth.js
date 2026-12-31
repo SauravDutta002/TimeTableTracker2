@@ -1,7 +1,6 @@
 const express = require('express');
 const { randomUUID } = require('crypto');
 const { startLogin, finishLogin, logout, fetchAllData, isReportId, readAttendance } = require('../cuims/scraper');
-const push = require('../push');
 
 const router = express.Router();
 
@@ -108,12 +107,7 @@ router.post('/login', (req, res) => {
  * POST /api/logout
  */
 router.post('/logout', (req, res) => {
-  const token = req.headers['x-session-token'];
-  const entry = sessions.get(token);
-  if (entry) {
-    push.unsubscribe(entry.uid, req.body && req.body.endpoint);
-    sessions.delete(token);
-  }
+  sessions.delete(req.headers['x-session-token']);
   res.json({ success: true });
 });
 

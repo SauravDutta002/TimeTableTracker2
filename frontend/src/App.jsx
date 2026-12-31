@@ -29,6 +29,7 @@ import OTPModal from "./components/OTPModal.jsx";
 import Login from "./pages/Login.jsx";
 import AttendanceCard from "./components/AttendanceCard.jsx";
 import AbsencePlanner from "./components/AbsencePlanner.jsx";
+import AlertsCard from "./components/AlertsCard.jsx";
 import UpdateBar from "./components/UpdateBar.jsx";
 import MarksSections from "./components/MarksSections.jsx";
 import Segmented from "./components/Segmented.jsx";
@@ -45,10 +46,10 @@ import SimpleBottomNav from "./components/simple/BottomNav.jsx";
 import SimpleResultsCard from "./components/simple/ResultsCard.jsx";
 import { parvaazGreeting, simpleGreeting } from "./data/greetings.js";
 import useUiStyle from "./hooks/useUiStyle.js";
-import { keepOldSections, loginDue, markAttendanceUpdated, minutesToWait, notifyChanges, PORTAL_EMPTY, recordLogin, snoozeLogin, updatedAt } from "./utils/portalData.js";
+import { canAskLogin, keepOldSections, loginDue, markAttendanceUpdated, minutesToWait, notifyChanges, PORTAL_EMPTY, recordLogin, snoozeLogin, updatedAt } from "./utils/portalData.js";
 import { readJson, SERVER_DOWN } from "./utils/api.js";
-import { API_BASE_URL, BACKGROUND_ALERTS } from "./config.js";
-import { enablePush, pushEnabled, pushSupported, serverLogout } from "./utils/push.js";
+import { API_BASE_URL } from "./config.js";
+import { disablePush, enablePush, pushEnabled, pushSupported } from "./utils/push.js";
 import { HiAcademicCap, HiClock, HiSwatch, HiUser, HiOutlineAdjustmentsHorizontal, HiOutlineMinus, HiOutlinePlus } from 'react-icons/hi2';
 
 const REAL_TODAY = todayKey();
@@ -130,7 +131,10 @@ export default function App() {
         markAttendanceUpdated();
         setCuimsData(next);
         if (!quiet) showToast("Attendance updated", false);
-      } else if (!quiet) {
+      } else if (quiet) {
+        // The saved report id stopped working, so a new login is needed
+        if (result.code === "NEEDS_LOGIN" && canAskLogin()) setLoginSheet("open");
+      } else {
         showToast(result.error || PORTAL_EMPTY, true);
         if (result.code === "NEEDS_LOGIN") handleUpdate();
       }
@@ -158,29 +162,30 @@ export default function App() {
 
   const [alertsOn, setAlertsOn] = useState(pushEnabled);
   const [alertsBusy, setAlertsBusy] = useState(false);
+  const { reportId, sessionId } = cuimsData?.attendance ?? {};
 
-  // Re-register after each new login, and on launch in case the server restarted
+  // Register again on every open, in case the server restarted, and when the ids change
   useEffect(() => {
-    if (cuimsToken && pushEnabled()) {
-      enablePush(cuimsToken).catch((err) => console.log('[Push]', err.message));
+    if (cuimsToken && reportId && pushEnabled()) {
+      enablePush({ reportId, sessionId }).catch((err) => console.log('[Alerts]', err.message));
     }
-  }, [cuimsToken]);
+  }, [cuimsToken, reportId, sessionId]);
 
-  const handleEnableAlerts = async () => {
+  const handleToggleAlerts = async () => {
     setAlertsBusy(true);
     try {
-      await enablePush(cuimsToken);
-      setAlertsOn(true);
-      showToast('Attendance alerts are on', false);
+      if (alertsOn) await disablePush(reportId);
+      else await enablePush({ reportId, sessionId }, true);
+      setAlertsOn(!alertsOn);
+      showToast(alertsOn ? 'Attendance alerts are off' : 'Attendance alerts are on', false);
     } catch (err) {
-      showToast(err.message, true);
-    } finally {
-      setAlertsBusy(false);
+      showToast(err instanceof TypeError ? SERVER_DOWN : err.message, true);
     }
+    setAlertsBusy(false);
   };
 
   const handleLogout = () => {
-    serverLogout(cuimsToken);
+    disablePush(reportId);
     localStorage.removeItem("cuims_token");
     localStorage.removeItem("cuims_data");
     localStorage.removeItem("cuims_creds");
@@ -458,26 +463,11 @@ export default function App() {
                   </button>
                 </div>
 
-                {BACKGROUND_ALERTS && !alertsOn && (
-                  <div className="flex items-center justify-between gap-3 card px-4 py-3">
-                    <p className="text-[11px] font-medium leading-snug text-emerald-950/70">
-                      {pushSupported()
-                        ? 'Get a notification when attendance is marked. Our server keeps your password in memory to check for you.'
-                        : 'To get attendance notifications, add this app to your Home Screen and open it from there.'}
-                    </p>
-                    {pushSupported() && (
-                      <button
-                        onClick={handleEnableAlerts}
-                        disabled={alertsBusy}
-                        className="press shrink-0 rounded-full bg-[#1F5EFF] px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
-                      >
-                        {alertsBusy ? 'Turning on...' : 'Turn on'}
-                      </button>
-                    )}
-                  </div>
-                )}
-
                 <UpdateBar updatedAt={updatedAt("cuims_updated_at")} now={now} busy={refreshing} note="No login needed" onUpdate={() => refreshAttendance(false)} />
+
+                {reportId && attendanceView === "now" && (
+                  <AlertsCard on={alertsOn} busy={alertsBusy} supported={pushSupported()} onToggle={handleToggleAlerts} />
+                )}
 
                 {showFilter && (
                   <div className="flex flex-col gap-3 bg-white/60 rounded-[20px] px-4 py-4 mb-1 ring-1 ring-emerald-900/10 shadow-sm backdrop-blur-md animate-fade-up">
