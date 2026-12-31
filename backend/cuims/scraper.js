@@ -191,7 +191,7 @@ async function postReport(name, payload) {
   return rows;
 }
 
-const isReportId = (value) => /^[\w+/=.-]{1,200}$/.test(String(value));
+const isReportId = (value) => typeof value === 'string' && /^[\w+/=.-]{1,200}$/.test(value);
 
 /** Every subject's attendance, with day-wise records for subjects that have had classes. */
 async function readAttendance({ reportId, sessionId }) {
