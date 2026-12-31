@@ -21,10 +21,96 @@ function getPortalError(html) {
 // guess containing one is usually wrong: get a new image instead of submitting it.
 const isReliableCaptcha = (text) => /^[A-Za-z0-9]{4}$/.test(text) && !/[0Oo]/.test(text);
 
+const isRedirect = (resp) => [301, 302, 303, 307, 308].includes(resp.status);
+
+/** Open the portal's login page for a student and get its captcha. Nothing is logged in yet. */
+async function startLogin(uid) {
+  const session = new CUIMSSession();
+
+  const loginPage = await session.get(BASE_URL + '/');
+  const $ = cheerio.load(loginPage.data);
+  const formData = { txtUserId: uid, btnNext: 'NEXT' };
+  const vs = $('input[name="__VIEWSTATE"]').val();
+  const vsg = $('input[name="__VIEWSTATEGENERATOR"]').val();
+  if (vs) formData.__VIEWSTATE = vs;
+  if (vsg) formData.__VIEWSTATEGENERATOR = vsg;
+
+  const uidResponse = await session.postForm(BASE_URL + '/', formData);
+  if (!isRedirect(uidResponse)) {
+    const message = getPortalError(String(uidResponse.data));
+    if (message) throw codedError(message, 'LOGIN_REJECTED');
+    throw new Error('The university login page did not respond as expected');
+  }
+  let passwordUrl = uidResponse.headers.location;
+  if (passwordUrl.startsWith('/')) passwordUrl = BASE_URL + passwordUrl;
+
+  const passwordPage = await session.get(passwordUrl);
+  const $pwd = cheerio.load(passwordPage.data);
+  const fields = {};
+  for (const name of ['__VIEWSTATE', '__EVENTVALIDATION', '__VIEWSTATEGENERATOR']) {
+    const value = $pwd(`input[name="${name}"]`).val();
+    if (value) fields[name] = value;
+  }
+
+  let captchaUrl = $pwd('#imgCaptcha').attr('src');
+  if (!captchaUrl) throw new Error('The university login page has no captcha');
+  if (!captchaUrl.startsWith('http')) captchaUrl = BASE_URL + '/' + captchaUrl.replace(/^\//, '');
+  const image = await session.get(captchaUrl, { responseType: 'arraybuffer' });
+
+  return {
+    session,
+    passwordUrl,
+    fields,
+    captcha: Buffer.from(image.data),
+    captchaType: /^image\/[\w.+-]+/.exec(image.headers['content-type'] || '')?.[0] || 'image/jpeg',
+  };
+}
+
+/** Submit the password once with the given captcha text. Returns the logged-in session. */
+async function finishLogin({ session, passwordUrl, fields }, password, captchaText) {
+  const loginResp = await session.postForm(passwordUrl, {
+    txtLoginPassword: password,
+    txtcaptcha: captchaText,
+    btnLogin: 'LOGIN',
+    ...fields,
+  });
+
+  if (!isRedirect(loginResp)) {
+    // The portal re-rendered the login page with an error message
+    const message = getPortalError(String(loginResp.data));
+    if (message && /captcha|verification code/i.test(message)) throw codedError(message, 'WRONG_CAPTCHA');
+    if (message && /password|user\s*id|credential/i.test(message)) throw codedError(message, 'INCORRECT_CREDENTIALS');
+    throw codedError(message || `Unexpected login response (${loginResp.status})`, 'LOGIN_REJECTED');
+  }
+
+  let dashUrl = loginResp.headers.location;
+  if (dashUrl === '/' || dashUrl.toLowerCase().includes('login')) {
+    throw codedError('The university portal sent us back to the login page', 'LOGIN_REJECTED');
+  }
+  if (dashUrl.startsWith('/')) dashUrl = BASE_URL + dashUrl;
+
+  try {
+    let dashResp = await session.get(dashUrl);
+    // Bypass the "Today's Highlight" landing page to get the real menu
+    if (dashResp.data.includes("Today's Highlight") || dashResp.data.includes('LandingPage.aspx')) {
+      dashResp = await session.get(BASE_URL + '/StudentHome.aspx');
+    }
+    session.dashHtml = dashResp.data;
+  } catch {
+    // The password was accepted, so don't leave that session open
+    await logout(session).catch(() => {});
+    throw codedError('The university portal stopped responding. Please try again in a few minutes.', 'LOGIN_FAILED');
+  }
+  if (session.dashHtml.includes('txtLoginPassword') || session.dashHtml.includes('btnNext')) {
+    throw codedError('The university portal sent us back to the login page', 'LOGIN_REJECTED');
+  }
+  return session;
+}
+
 /**
- * Login to CUIMS with auto-captcha solving.
- * Only a wrong captcha or a network problem is retried. Any other rejection
- * stops at once, so a bad password is never submitted repeatedly.
+ * Login that reads the captcha itself. Only the optional background checks in
+ * push.js use it; the app always asks the student to type the captcha.
+ * Only a wrong captcha or a network problem is retried.
  * @param maxAttempts max times the password is submitted
  * @param maxLoads max times the login page is loaded, including skipped captchas
  */
@@ -33,110 +119,16 @@ async function login(uid, password, maxAttempts = 3, maxLoads = 10) {
   let lastError = 'could not read the captcha';
 
   for (let load = 1; load <= maxLoads && submitted < maxAttempts; load++) {
-    let loggedInSession = null;
     try {
-      console.log(`[CUIMS] Login page load ${load}/${maxLoads}, submitted ${submitted}/${maxAttempts}`);
-      const session = new CUIMSSession();
-
-      // Step 1: GET login page
-      const loginPage = await session.get(BASE_URL + '/');
-      const $ = cheerio.load(loginPage.data);
-
-      const formData = { txtUserId: uid, btnNext: 'NEXT' };
-      const vs = $('input[name="__VIEWSTATE"]').val();
-      const vsg = $('input[name="__VIEWSTATEGENERATOR"]').val();
-      if (vs) formData.__VIEWSTATE = vs;
-      if (vsg) formData.__VIEWSTATEGENERATOR = vsg;
-
-      // Step 2: POST UID
-      const uidResponse = await session.postForm(BASE_URL + '/', formData);
-
-      if (![301, 302, 303, 307, 308].includes(uidResponse.status)) {
-        throw new Error('UID submission failed — unexpected response');
-      }
-
-      let passwordUrl = uidResponse.headers.location || uidResponse.headers['Location'];
-      if (passwordUrl.startsWith('/')) passwordUrl = BASE_URL + passwordUrl;
-
-      // Step 3: GET password page
-      const passwordPage = await session.get(passwordUrl);
-      const $pwd = cheerio.load(passwordPage.data);
-
-      // Step 4: Download captcha image & solve
-      const captchaSrc = $pwd('#imgCaptcha').attr('src');
-      let captchaUrl = captchaSrc;
-      if (!captchaUrl.startsWith('http')) {
-        captchaUrl = BASE_URL + '/' + captchaUrl.replace(/^\//, '');
-      }
-
-      const captchaResp = await session.get(captchaUrl, { responseType: 'arraybuffer' });
-      const captchaBuffer = Buffer.from(captchaResp.data);
-      const captchaText = await solveCaptcha(captchaBuffer);
-      console.log(`[CUIMS]   Captcha solved: "${captchaText}"`);
+      const pending = await startLogin(uid);
+      const captchaText = await solveCaptcha(pending.captcha);
       if (!isReliableCaptcha(captchaText)) continue;
-
-      // Step 5: POST password + captcha
-      const pwdData = {
-        txtLoginPassword: password,
-        txtcaptcha: captchaText,
-        btnLogin: 'LOGIN',
-      };
-      const vs2 = $pwd('input[name="__VIEWSTATE"]').val();
-      const ev = $pwd('input[name="__EVENTVALIDATION"]').val();
-      const vsg2 = $pwd('input[name="__VIEWSTATEGENERATOR"]').val();
-      if (vs2) pwdData.__VIEWSTATE = vs2;
-      if (ev) pwdData.__EVENTVALIDATION = ev;
-      if (vsg2) pwdData.__VIEWSTATEGENERATOR = vsg2;
-
       submitted++;
-      const loginResp = await session.postForm(passwordUrl, pwdData);
-
-      if ([301, 302, 303, 307, 308].includes(loginResp.status)) {
-        let dashUrl = loginResp.headers.location || loginResp.headers['Location'];
-        
-        // If it redirects back to the login page, it failed
-        if (dashUrl === '/' || dashUrl.toLowerCase().includes('login')) {
-            throw codedError('The university portal sent us back to the login page', 'LOGIN_REJECTED');
-        }
-
-        loggedInSession = session;
-        if (dashUrl.startsWith('/')) dashUrl = BASE_URL + dashUrl;
-        let dashResp = await session.get(dashUrl);
-        
-        // Bypass the "Today's Highlight" landing page to get the real menu
-        if (dashResp.data.includes("Today's Highlight") || dashResp.data.includes('LandingPage.aspx')) {
-            console.log('[CUIMS] Bypassing LandingPage to fetch StudentHome.aspx...');
-            dashResp = await session.get(BASE_URL + '/StudentHome.aspx');
-        }
-
-        // If the resulting dashboard is actually just the login page again
-        if (dashResp.data.includes('txtLoginPassword') || dashResp.data.includes('btnNext')) {
-            throw codedError('The university portal sent us back to the login page', 'LOGIN_REJECTED');
-        }
-
-        session.dashHtml = dashResp.data; // Save dashboard HTML
-        console.log('[CUIMS]   Login successful!');
-        return session;
-      }
-
-      // No redirect: the portal re-rendered the login page with an error message
-      const message = getPortalError(String(loginResp.data));
-      if (message && /captcha|verification code/i.test(message)) {
-        throw new Error(message);
-      }
-      if (message && /password|user\s*id|credential/i.test(message)) {
-        throw codedError(message, 'INCORRECT_CREDENTIALS');
-      }
-      throw codedError(message || `Unexpected login response (${loginResp.status})`, 'LOGIN_REJECTED');
+      return await finishLogin(pending, password, captchaText);
     } catch (err) {
-      if (loggedInSession) {
-        // The password was accepted, so end that session instead of opening a second one
-        await logout(loggedInSession).catch(() => {});
-        throw codedError('The university portal stopped responding. Please try again in a few minutes.', 'LOGIN_FAILED');
-      }
-      if (err.code === 'INCORRECT_CREDENTIALS' || err.code === 'LOGIN_REJECTED') throw err;
+      if (err.code && err.code !== 'WRONG_CAPTCHA' && !/^E[A-Z]+/.test(err.code)) throw err;
       lastError = err.message;
-      console.log(`[CUIMS]   Load ${load} error: ${err.message}`);
+      console.log(`[CUIMS] Login page load ${load}: ${err.message}`);
     }
   }
 
@@ -664,6 +656,8 @@ async function fetchAllData(session) {
 }
 
 module.exports = {
+  startLogin,
+  finishLogin,
   login,
   logout,
   getProfile,

@@ -28,13 +28,12 @@ app.get('/health', (_, res) => {
 
 // Start server
 async function start() {
-  // Pre-initialize the Tesseract worker so the first login is faster
-  console.log('[Server] Pre-loading Tesseract OCR worker...');
-  await initWorker();
+  // Captchas are typed by the student; only background checks read them here
+  if (process.env.BACKGROUND_CHECKS === 'on') await initWorker();
 
   app.listen(PORT, () => {
     console.log(`[Server] CUIMS API running on http://localhost:${PORT}`);
-    // Off by default: the portal is only contacted when someone taps Update.
+    // Off by default: the portal is only contacted when someone signs in or updates.
     // Turning this on keeps a portal session open, which blanks the website's menu.
     // To use it, also set BACKGROUND_ALERTS in frontend/src/config.js.
     if (process.env.BACKGROUND_CHECKS === 'on') push.start();

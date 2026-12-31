@@ -45,7 +45,7 @@ import SimpleBottomNav from "./components/simple/BottomNav.jsx";
 import SimpleResultsCard from "./components/simple/ResultsCard.jsx";
 import { parvaazGreeting, simpleGreeting } from "./data/greetings.js";
 import useUiStyle from "./hooks/useUiStyle.js";
-import useDataSync, { PORTAL_EMPTY, recordLogin } from "./hooks/useDataSync.js";
+import { keepOldSections, minutesToWait, notifyChanges, PORTAL_EMPTY, recordLogin } from "./utils/portalData.js";
 import { BACKGROUND_ALERTS } from "./config.js";
 import { enablePush, pushEnabled, pushSupported, serverLogout } from "./utils/push.js";
 import { HiAcademicCap, HiClock, HiSwatch, HiUser, HiOutlineAdjustmentsHorizontal, HiOutlineMinus, HiOutlinePlus } from 'react-icons/hi2';
@@ -95,20 +95,15 @@ export default function App() {
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setShowUpdatedToast(false), isError ? 6000 : 2500);
   }, []);
-  const handleDataUpdated = useCallback(() => showToast('Data updated', false), [showToast]);
-  const handleSyncError = useCallback((text) => showToast(text, true), [showToast]);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  const updateFromPortal = useDataSync(cuimsData, setCuimsData, setCuimsToken, handleDataUpdated, handleSyncError);
+  // Nothing contacts the university by itself: Update opens the login form, captcha included
   const [updating, setUpdating] = useState(false);
-  const handleUpdate = async () => {
-    setUpdating(true);
-    await updateFromPortal();
-    setUpdating(false);
+  const handleUpdate = () => {
+    const minutes = minutesToWait();
+    if (minutes) showToast(`Please wait ${minutes} more minute${minutes === 1 ? '' : 's'} before updating again`, true);
+    else setUpdating(true);
   };
-  const updateBar = (
-    <UpdateBar updatedAt={Number(localStorage.getItem("cuims_updated_at"))} now={now} busy={updating} onUpdate={handleUpdate} />
-  );
 
   const [alertsOn, setAlertsOn] = useState(pushEnabled);
   const [alertsBusy, setAlertsBusy] = useState(false);
@@ -140,13 +135,20 @@ export default function App() {
     localStorage.removeItem("cuims_creds");
     localStorage.removeItem("cuims_updated_at");
     setAlertsOn(false);
+    setUpdating(false);
     setCuimsToken(null);
     setCuimsData(null);
   };
 
   const handleCuimsLogin = (token, data, uid, password) => {
     localStorage.setItem("cuims_token", token);
-    if (!recordLogin(data)) showToast(PORTAL_EMPTY, true);
+    if (recordLogin(data)) showToast('Data updated', false);
+    else showToast(PORTAL_EMPTY, true);
+    if (cuimsData) {
+      keepOldSections(cuimsData, data);
+      notifyChanges(cuimsData, data);
+    }
+    setUpdating(false);
     localStorage.setItem("cuims_data", JSON.stringify(data));
     if (uid && password) {
       localStorage.setItem("cuims_creds", JSON.stringify({ uid, password }));
@@ -158,6 +160,12 @@ export default function App() {
       Notification.requestPermission();
     }
   };
+
+  const updateBar = updating ? (
+    <Login onLoginSuccess={handleCuimsLogin} onCancel={() => setUpdating(false)} />
+  ) : (
+    <UpdateBar updatedAt={Number(localStorage.getItem("cuims_updated_at"))} now={now} onUpdate={handleUpdate} />
+  );
 
   useEffect(() => {
     localStorage.setItem("global_target", globalTarget.toString());

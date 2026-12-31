@@ -1,106 +1,149 @@
-import { useState } from 'react';
-import { API_BASE_URL } from '../config';
-import { readJson, SERVER_DOWN } from '../utils/api';
+import { useCallback, useEffect, useRef, useState } from "react";
+import { HiArrowPath, HiXMark } from "react-icons/hi2";
+import { API_BASE_URL } from "../config";
+import { readJson, SERVER_DOWN } from "../utils/api";
 
-export default function Login({ onLoginSuccess }) {
-  const [uid, setUid] = useState('');
-  const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [status, setStatus] = useState('');
-  const [error, setError] = useState('');
+const fieldClass = "h-12 w-full rounded-xl bg-ink/[0.05] px-4 text-[16px] font-medium text-ink outline-none placeholder:text-ink-soft focus:ring-2 focus:ring-accent disabled:opacity-60";
+
+function savedLogin() {
+  try {
+    return JSON.parse(localStorage.getItem("cuims_creds")) || {};
+  } catch {
+    return {};
+  }
+}
+
+async function post(path, body) {
+  const response = await fetch(`${API_BASE_URL}/api/login/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const result = await readJson(response);
+  if (response.ok && result.success) return result;
+  throw Object.assign(new Error(result.error || "Login failed"), { code: result.code });
+}
+
+/**
+ * University login, typed by the student, captcha included. The first sign-in asks
+ * for the ID and password; an update (with onCancel) goes straight to the captcha.
+ */
+export default function Login({ onLoginSuccess, onCancel }) {
+  const [uid, setUid] = useState(() => savedLogin().uid ?? "");
+  const [password, setPassword] = useState(() => savedLogin().password ?? "");
+  const [captcha, setCaptcha] = useState(null); // { loginId, image }
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(null); // "captcha" | "login"
+  const [error, setError] = useState("");
+  const started = useRef(false);
+
+  const getCaptcha = useCallback(async (id) => {
+    setBusy("captcha");
+    setCaptcha(null);
+    setText("");
+    try {
+      const result = await post("start", { uid: id.trim() });
+      setCaptcha({ loginId: result.loginId, image: result.captcha });
+    } catch (err) {
+      setError(err instanceof TypeError ? SERVER_DOWN : err.message);
+    }
+    setBusy(null);
+  }, []);
+
+  useEffect(() => {
+    if (started.current || !onCancel || !uid || !password) return;
+    started.current = true;
+    getCaptcha(uid);
+  }, [onCancel, uid, password, getCaptcha]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!uid.trim() || !password.trim()) return;
+    if (busy) return;
+    setError("");
+    if (!captcha) return getCaptcha(uid);
 
-    setLoading(true);
-    setError('');
-    setStatus('Connecting securely...');
-
+    setBusy("login");
     try {
-      await new Promise((r) => setTimeout(r, 300));
-      setStatus('Authenticating & syncing...');
-
-      const response = await fetch(`${API_BASE_URL}/api/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ uid: uid.trim(), password }),
-      });
-
-      const result = await readJson(response);
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.error || 'Login failed');
-      }
-
-      setStatus('Loading dashboard...');
-      await new Promise((r) => setTimeout(r, 200));
-
+      const result = await post("finish", { loginId: captcha.loginId, password, captcha: text.trim() });
       onLoginSuccess(result.token, result.data, uid.trim(), password);
     } catch (err) {
-      setError((err instanceof TypeError ? SERVER_DOWN : err.message) || 'Something went wrong. Please try again.');
-      setLoading(false);
-      setStatus('');
+      setError(err instanceof TypeError ? SERVER_DOWN : err.message);
+      if (err.code === "WRONG_CAPTCHA") {
+        setError("That captcha didn't match. Type the new one");
+        await getCaptcha(uid);
+        return;
+      }
+      if (err.code === "INCORRECT_CREDENTIALS") {
+        // Never send a rejected password again by itself
+        localStorage.removeItem("cuims_creds");
+        setPassword("");
+      }
+      setCaptcha(null);
+      setText("");
+      setBusy(null);
     }
   };
 
+  const askDetails = !captcha && busy !== "captcha";
+
   return (
-    <div className="flex flex-col items-center justify-center py-4 h-full min-h-[50vh] animate-fade-up w-full">
-      <div className="relative w-full max-w-[320px] card overflow-hidden p-6">
-
-        <div className="relative z-10 flex flex-col">
-          <p className="mb-5 text-center text-[22px] font-bold tracking-[-0.02em] leading-snug text-emerald-950">
-            Ready to see your latest attendance and marks?
-          </p>
-          <p className="-mt-3 mb-5 text-center text-[14px] leading-snug text-ink-soft">Log out of the university website first, or it may go blank</p>
-
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <input
-              id="uid"
-              type="text"
-              placeholder="University ID"
-              value={uid}
-              onChange={(e) => {
-                setUid(e.target.value);
-                setError('');
-              }}
-              disabled={loading}
-              autoComplete="username"
-              className="w-full rounded-xl bg-emerald-900/5 px-4 py-3.5 text-sm font-semibold text-emerald-950 placeholder-emerald-950/55 outline-none transition-all focus:ring-2 focus:ring-[#1F5EFF]"
-            />
-
-            <input
-              id="password"
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setError('');
-              }}
-              disabled={loading}
-              autoComplete="current-password"
-              className="w-full rounded-xl bg-emerald-900/5 px-4 py-3.5 text-sm font-semibold text-emerald-950 placeholder-emerald-950/55 outline-none transition-all focus:ring-2 focus:ring-[#1F5EFF]"
-            />
-
-            {error && <p className="text-[11px] text-rose-700 text-center font-bold mt-1 bg-white/50 py-2 rounded-xl backdrop-blur-sm">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="mt-2 w-full rounded-xl bg-[#1F5EFF] px-4 py-3.5 text-sm font-semibold text-white hover:bg-[#1A4FD8] active:scale-95 transition-all disabled:opacity-50 disabled:scale-100 disabled:cursor-not-allowed backdrop-blur-sm"
-            >
-              {loading ? 'Please wait...' : 'Sign In'}
-            </button>
-          </form>
-
-          {status && (
-            <p className="mt-6 text-[11px] text-center text-emerald-950/70 animate-pulse font-bold tracking-wide ">
-              {status}
-            </p>
-          )}
-        </div>
+    <section className="card animate-fade-up w-full p-5">
+      <div className="flex items-start justify-between gap-3">
+        <h3 className="text-[22px] font-bold leading-tight tracking-[-0.02em] text-ink">University login</h3>
+        {onCancel && busy !== "login" && (
+          <button onClick={onCancel} aria-label="Cancel" className="press -mr-2 -mt-2 flex h-11 w-11 items-center justify-center rounded-full text-ink-soft">
+            <HiXMark className="h-6 w-6" />
+          </button>
+        )}
       </div>
-    </div>
+      <p className="mt-1 text-[15px] leading-snug text-ink-soft">Log out of the university website first, or its menu may go blank</p>
+
+      <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3">
+        {askDetails ? (
+          <>
+            <input id="uid" aria-label="University ID" placeholder="University ID" value={uid} onChange={(e) => setUid(e.target.value)} autoComplete="username" autoCapitalize="characters" required className={fieldClass} />
+            <input id="password" type="password" aria-label="Password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required className={fieldClass} />
+          </>
+        ) : (
+          <>
+            <p className="text-[15px] font-semibold text-ink">{uid.trim().toUpperCase()}</p>
+            <div className="flex h-24 items-center justify-center rounded-xl border border-line bg-white">
+              {captcha ? (
+                <img src={captcha.image} alt="Captcha from the university login page" className="h-16 max-w-[90%] object-contain" />
+              ) : (
+                <p className="text-[15px] text-ink-soft">Getting the captcha</p>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <input
+                key={captcha?.loginId}
+                id="captcha"
+                aria-label="Type the captcha"
+                placeholder="Type the captcha"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                disabled={!captcha || busy === "login"}
+                autoFocus
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                required
+                className={fieldClass}
+              />
+              <button type="button" onClick={() => { setError(""); getCaptcha(uid); }} disabled={!!busy} aria-label="Get a new captcha" className="press flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-ink/[0.05] text-ink disabled:opacity-50">
+                <HiArrowPath className={`h-5 w-5 ${busy === "captcha" ? "animate-spin" : ""}`} />
+              </button>
+            </div>
+          </>
+        )}
+
+        {error && <p role="alert" className="rounded-xl bg-[#FFE6E6] px-4 py-3 text-[15px] font-medium leading-snug text-[#8E1F28]">{error}</p>}
+
+        <button type="submit" disabled={!!busy} className="press h-12 rounded-xl bg-accent text-[16px] font-semibold text-white disabled:opacity-60">
+          {busy === "login" ? "Getting your data, this can take a minute" : askDetails ? "Continue" : "Log in"}
+        </button>
+      </form>
+    </section>
   );
 }
