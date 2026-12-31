@@ -52,6 +52,7 @@ export default function Login({ onLoginSuccess }) {
           <p className="mb-5 text-center text-[22px] font-bold tracking-[-0.02em] leading-snug text-emerald-950">
             Ready to see your latest attendance and marks?
           </p>
+          <p className="-mt-3 mb-5 text-center text-[14px] leading-snug text-ink-soft">Log out of the university website first, or it may go blank</p>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             <input

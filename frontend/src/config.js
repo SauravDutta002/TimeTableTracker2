@@ -3,6 +3,7 @@
 // In development, it defaults to an empty string to use the local Vite proxy
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
-// Push alerts while the app is closed. Off: attendance is only checked when the app is opened.
+// Push alerts while the app is closed. Off: the university is only contacted when Update is tapped,
+// because a second open session blanks the menu on its website.
 // To turn on, also set BACKGROUND_CHECKS=on on the backend.
 export const BACKGROUND_ALERTS = false;

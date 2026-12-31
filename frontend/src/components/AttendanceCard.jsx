@@ -19,7 +19,7 @@ const STATUS_STYLE = {
   L: { dot: 'bg-sky-500', ring: 'ring-sky-500/40', badge: 'bg-sky-100 text-sky-700', label: 'Leave' },
 };
 
-export default function AttendanceCard({ subject, index, targetPercent, fullRecords, isLoadingFull, plain }) {
+export default function AttendanceCard({ subject, index, targetPercent, fullRecords, plain }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [simulatedMisses, setSimulatedMisses] = useState(0);
 
@@ -209,11 +209,7 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
             <div className="mt-2">
               <span className="text-xs font-semibold text-emerald-950/80 block mb-3">Recent Classes</span>
               
-              {isLoadingFull ? (
-                <div className="flex justify-center py-4">
-                  <div className="w-4 h-4 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
-                </div>
-              ) : fullRecords && fullRecords.length > 0 ? (
+              {fullRecords && fullRecords.length > 0 ? (
                 <div className="flex flex-col gap-2 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
                   {fullRecords.map((rec, i) => {
                     const dateStr = rec.AttDate || rec.AttendanceDate || rec.Date || 'Unknown Date';

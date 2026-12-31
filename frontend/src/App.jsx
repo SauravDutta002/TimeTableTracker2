@@ -28,6 +28,7 @@ import OTPModal from "./components/OTPModal.jsx";
 import Login from "./pages/Login.jsx";
 import AttendanceCard from "./components/AttendanceCard.jsx";
 import AbsencePlanner from "./components/AbsencePlanner.jsx";
+import UpdateBar from "./components/UpdateBar.jsx";
 import MarksCard from "./components/MarksCard.jsx";
 import CgpaCard from "./components/CgpaCard.jsx";
 import ResultsCard from "./components/ResultsCard.jsx";
@@ -44,7 +45,7 @@ import SimpleBottomNav from "./components/simple/BottomNav.jsx";
 import SimpleResultsCard from "./components/simple/ResultsCard.jsx";
 import { parvaazGreeting, simpleGreeting } from "./data/greetings.js";
 import useUiStyle from "./hooks/useUiStyle.js";
-import useDataSync from "./hooks/useDataSync.js";
+import useDataSync, { PORTAL_EMPTY, recordLogin } from "./hooks/useDataSync.js";
 import { BACKGROUND_ALERTS } from "./config.js";
 import { enablePush, pushEnabled, pushSupported, serverLogout } from "./utils/push.js";
 import { HiAcademicCap, HiClock, HiSwatch, HiUser, HiOutlineAdjustmentsHorizontal, HiOutlineMinus, HiOutlinePlus } from 'react-icons/hi2';
@@ -92,20 +93,22 @@ export default function App() {
     setToast({ text, isError });
     setShowUpdatedToast(true);
     clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setShowUpdatedToast(false), isError ? 4000 : 2500);
+    toastTimer.current = setTimeout(() => setShowUpdatedToast(false), isError ? 6000 : 2500);
   }, []);
   const handleDataUpdated = useCallback(() => showToast('Data updated', false), [showToast]);
   const handleSyncError = useCallback((text) => showToast(text, true), [showToast]);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  const syncNow = useDataSync(cuimsToken, cuimsData, setCuimsData, setCuimsToken, handleDataUpdated, handleSyncError);
-
-  const [loadingResults, setLoadingResults] = useState(false);
-  const handleLoadResults = async () => {
-    setLoadingResults(true);
-    await syncNow({ force: true });
-    setLoadingResults(false);
+  const updateFromPortal = useDataSync(cuimsData, setCuimsData, setCuimsToken, handleDataUpdated, handleSyncError);
+  const [updating, setUpdating] = useState(false);
+  const handleUpdate = async () => {
+    setUpdating(true);
+    await updateFromPortal();
+    setUpdating(false);
   };
+  const updateBar = (
+    <UpdateBar updatedAt={Number(localStorage.getItem("cuims_updated_at"))} now={now} busy={updating} onUpdate={handleUpdate} />
+  );
 
   const [alertsOn, setAlertsOn] = useState(pushEnabled);
   const [alertsBusy, setAlertsBusy] = useState(false);
@@ -135,6 +138,7 @@ export default function App() {
     localStorage.removeItem("cuims_token");
     localStorage.removeItem("cuims_data");
     localStorage.removeItem("cuims_creds");
+    localStorage.removeItem("cuims_updated_at");
     setAlertsOn(false);
     setCuimsToken(null);
     setCuimsData(null);
@@ -142,7 +146,7 @@ export default function App() {
 
   const handleCuimsLogin = (token, data, uid, password) => {
     localStorage.setItem("cuims_token", token);
-    localStorage.removeItem("cuims_login_failed_at");
+    if (!recordLogin(data)) showToast(PORTAL_EMPTY, true);
     localStorage.setItem("cuims_data", JSON.stringify(data));
     if (uid && password) {
       localStorage.setItem("cuims_creds", JSON.stringify({ uid, password }));
@@ -159,42 +163,9 @@ export default function App() {
     localStorage.setItem("global_target", globalTarget.toString());
   }, [globalTarget]);
 
-  const [loadingFullAttendance, setLoadingFullAttendance] = useState(false);
-  const fullTriedKey = useRef(null);
-
   useEffect(() => {
     localStorage.setItem("active_tab", activeTab);
-    
-    // Fetch full attendance when opening the attendance tab (once per login/refresh)
-    const needsFull = !cuimsData?.attendance?.fullAttendance || cuimsData?.attendance?.fullStale;
-    const attemptKey = `${cuimsToken}|${cuimsData?.attendance?.subjects?.length}|${cuimsData?.attendance?.fullStale ? 's' : 'f'}`;
-    if (activeTab === "attendance" && cuimsToken && cuimsData && needsFull && !loadingFullAttendance && fullTriedKey.current !== attemptKey) {
-      fullTriedKey.current = attemptKey;
-      const tokenAtStart = cuimsToken;
-      const patch = (prev, extra) =>
-        prev && localStorage.getItem("cuims_token") === tokenAtStart
-          ? { ...prev, attendance: { ...prev.attendance, ...extra } }
-          : prev;
-      setLoadingFullAttendance(true);
-      fetch(`${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/attendance/full`, {
-        headers: { "x-session-token": cuimsToken }
-      })
-        .then(r => r.json())
-        .then(res => {
-          if (res.success) {
-            setCuimsData(prev => {
-              const next = patch(prev, { fullAttendance: res.data, fullStale: false });
-              if (next && next !== prev) localStorage.setItem("cuims_data", JSON.stringify(next));
-              return next;
-            });
-          } else {
-            setCuimsData(prev => patch(prev, { fullStale: false }));
-          }
-        })
-        .catch(() => setCuimsData(prev => patch(prev, { fullStale: false })))
-        .finally(() => setLoadingFullAttendance(false));
-    }
-  }, [activeTab, cuimsToken, cuimsData, loadingFullAttendance]);
+  }, [activeTab]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -443,6 +414,8 @@ export default function App() {
                   </div>
                 )}
 
+                {updateBar}
+
                 {showFilter && (
                   <div className="flex flex-col gap-3 bg-white/60 rounded-[20px] px-4 py-4 mb-1 ring-1 ring-emerald-900/10 shadow-sm backdrop-blur-md animate-fade-up">
                     <div className="flex items-center justify-between">
@@ -496,7 +469,6 @@ export default function App() {
                           plain={simple}
                           targetPercent={globalTarget} 
                           fullRecords={fullRecord?.records || null}
-                          isLoadingFull={loadingFullAttendance}
                         />
                       );
                     })
@@ -504,7 +476,7 @@ export default function App() {
                     <div className="animate-fade-up card p-8 flex flex-col items-center justify-center text-center">
                       <p className="text-sm text-emerald-950/70 font-medium">
                         {cuimsData.attendance.error
-                          ? "The university portal didn't send your attendance. Reopen the app later to try again."
+                          ? "The university portal didn't send your attendance. Tap Update later to try again."
                           : "No attendance records found."}
                       </p>
                     </div>
@@ -539,18 +511,13 @@ export default function App() {
                   </button>
                 </div>
                 
+                {updateBar}
+
                 {cuimsData?.results?.semesters?.length > 0 ? <Results results={cuimsData.results} /> : (
                   <>
                     <section className="card p-5">
                       <h3 className="text-[17px] font-semibold text-ink">Your results haven't loaded yet</h3>
-                      <p className="mt-1 text-[15px] leading-snug text-ink-soft">CGPA, SGPA and grades come straight from the university portal.</p>
-                      <button
-                        onClick={handleLoadResults}
-                        disabled={loadingResults}
-                        className="press mt-4 h-11 w-full rounded-xl bg-accent text-[15px] font-semibold text-white disabled:opacity-60"
-                      >
-                        {loadingResults ? "Loading, this can take a minute" : "Load my results"}
-                      </button>
+                      <p className="mt-1 text-[15px] leading-snug text-ink-soft">Tap Update to get your CGPA, SGPA and grades from the university.</p>
                     </section>
                     <CgpaCard />
                   </>

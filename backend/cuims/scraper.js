@@ -33,6 +33,7 @@ async function login(uid, password, maxAttempts = 3, maxLoads = 10) {
   let lastError = 'could not read the captcha';
 
   for (let load = 1; load <= maxLoads && submitted < maxAttempts; load++) {
+    let loggedInSession = null;
     try {
       console.log(`[CUIMS] Login page load ${load}/${maxLoads}, submitted ${submitted}/${maxAttempts}`);
       const session = new CUIMSSession();
@@ -98,6 +99,7 @@ async function login(uid, password, maxAttempts = 3, maxLoads = 10) {
             throw codedError('The university portal sent us back to the login page', 'LOGIN_REJECTED');
         }
 
+        loggedInSession = session;
         if (dashUrl.startsWith('/')) dashUrl = BASE_URL + dashUrl;
         let dashResp = await session.get(dashUrl);
         
@@ -127,6 +129,11 @@ async function login(uid, password, maxAttempts = 3, maxLoads = 10) {
       }
       throw codedError(message || `Unexpected login response (${loginResp.status})`, 'LOGIN_REJECTED');
     } catch (err) {
+      if (loggedInSession) {
+        // The password was accepted, so end that session instead of opening a second one
+        await logout(loggedInSession).catch(() => {});
+        throw codedError('The university portal stopped responding. Please try again in a few minutes.', 'LOGIN_FAILED');
+      }
       if (err.code === 'INCORRECT_CREDENTIALS' || err.code === 'LOGIN_REJECTED') throw err;
       lastError = err.message;
       console.log(`[CUIMS]   Load ${load} error: ${err.message}`);

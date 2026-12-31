@@ -125,12 +125,6 @@ function renew(w) {
   return w.renewing;
 }
 
-/** Used by /refresh: renew the session behind a token, if this user has alerts on. */
-async function renewFor(entry) {
-  const w = watchers.get(keyOf(entry.uid));
-  return !!w && w.entry === entry && renew(w);
-}
-
 async function check(w) {
   let attendance;
   try {
@@ -168,6 +162,6 @@ function start() {
 }
 
 module.exports = {
-  publicKey: vapid.publicKey, isValidSubscription, subscribe, unsubscribe, renewFor, start,
+  publicKey: vapid.publicKey, isValidSubscription, subscribe, unsubscribe, start,
   _test: { watchers, check, diffAttendance, isCollegeTime },
 };

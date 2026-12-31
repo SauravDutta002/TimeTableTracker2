@@ -1,12 +1,36 @@
 const express = require('express');
-const { randomUUID } = require('crypto');
-const { login, logout, fetchAllData } = require('../cuims/scraper');
+const { createHash, randomUUID } = require('crypto');
+const { login, logout, fetchAllData, getFullAttendance } = require('../cuims/scraper');
 const push = require('../push');
 
 const router = express.Router();
 
 // In-memory session store: token → { cuimsSession, data, loginTime }
 const sessions = new Map();
+
+// uid + password hash → login in progress, so two taps or devices share one portal login
+const inProgress = new Map();
+
+/**
+ * Log in, read everything, and log out again. The portal breaks the website's
+ * menu for a student who has a second session open, so never leave one behind.
+ */
+async function readPortal(uid, password) {
+  const cuimsSession = await login(uid, password);
+  try {
+    const data = await fetchAllData(cuimsSession);
+    const { attendance } = data;
+    if (attendance.reportId) {
+      const held = attendance.subjects.filter((s) => parseInt(s.Total_Delv) > 0);
+      attendance.fullAttendance = await getFullAttendance(cuimsSession, held, attendance.reportId, attendance.sessionId).catch(() => undefined);
+    }
+    return { cuimsSession, data };
+  } finally {
+    await logout(cuimsSession)
+      .catch(() => logout(cuimsSession))
+      .catch((err) => console.log('[Auth] Portal logout failed:', err.message));
+  }
+}
 
 /**
  * POST /api/login
@@ -26,14 +50,13 @@ router.post('/login', async (req, res) => {
   try {
     console.log(`[Auth] Login request for UID: ${uid}`);
 
-    // Step 1: Login to CUIMS (with auto-captcha)
-    const cuimsSession = await login(uid, password);
+    const key = `${String(uid).trim().toUpperCase()}:${createHash('sha256').update(String(password)).digest('hex')}`;
+    if (!inProgress.has(key)) {
+      inProgress.set(key, readPortal(uid, password).finally(() => inProgress.delete(key)));
+    }
+    const { cuimsSession, data } = await inProgress.get(key);
 
-    // Step 2: Fetch all data
-    console.log('[Auth] Fetching all data...');
-    const data = await fetchAllData(cuimsSession);
-
-    // Step 3: Create session token
+    // Create session token
     const token = randomUUID();
     sessions.set(token, {
       cuimsSession,
@@ -70,7 +93,6 @@ router.post('/logout', (req, res) => {
   if (entry) {
     push.unsubscribe(entry.uid, req.body && req.body.endpoint);
     sessions.delete(token);
-    logout(entry.cuimsSession).catch(() => {});
   }
   res.json({ success: true });
 });

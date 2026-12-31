@@ -34,7 +34,8 @@ async function start() {
 
   app.listen(PORT, () => {
     console.log(`[Server] CUIMS API running on http://localhost:${PORT}`);
-    // Off by default: the portal is only contacted when someone opens the app.
+    // Off by default: the portal is only contacted when someone taps Update.
+    // Turning this on keeps a portal session open, which blanks the website's menu.
     // To use it, also set BACKGROUND_ALERTS in frontend/src/config.js.
     if (process.env.BACKGROUND_CHECKS === 'on') push.start();
   });
