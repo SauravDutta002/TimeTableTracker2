@@ -25,7 +25,7 @@ export function notifyChanges(oldData, newData) {
   // With alerts on, the server already sends each attendance change once
   const alerts = localStorage.getItem('push_enabled') === '1';
   diffCuimsData(oldData, newData).filter((n) => !(alerts && n.tag?.startsWith('att-'))).forEach((notif) => {
-    const options = { body: notif.body, tag: notif.tag, icon: '/icons/logo-192.png' };
+    const options = { body: notif.body, tag: notif.tag, icon: '/icons/icon-192.png' };
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready
         .then((registration) => registration.showNotification(notif.title, options))

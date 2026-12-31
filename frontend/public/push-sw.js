@@ -10,7 +10,7 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(data.title || 'Timetable Tracker', {
       body: data.body || 'Open the app for updates',
       tag: data.tag,
-      icon: '/icons/logo-192.png',
+      icon: '/icons/icon-192.png',
     })
   );
 });

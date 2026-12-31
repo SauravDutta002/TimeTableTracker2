@@ -50,7 +50,7 @@ import { canAskLogin, keepOldSections, loginDue, markAttendanceUpdated, minutesT
 import { readJson, SERVER_DOWN } from "./utils/api.js";
 import { API_BASE_URL } from "./config.js";
 import { disablePush, enablePush, pushEnabled, pushSupported } from "./utils/push.js";
-import { HiAcademicCap, HiClock, HiSwatch, HiUser, HiOutlineAdjustmentsHorizontal, HiOutlineMinus, HiOutlinePlus } from 'react-icons/hi2';
+import { HiAcademicCap, HiBell, HiClock, HiSwatch, HiUser, HiOutlineAdjustmentsHorizontal, HiOutlineMinus, HiOutlinePlus } from 'react-icons/hi2';
 
 const REAL_TODAY = todayKey();
 const DEFAULT_DAY = DAYS.includes(REAL_TODAY) ? REAL_TODAY : "Mon";
@@ -162,6 +162,7 @@ export default function App() {
 
   const [alertsOn, setAlertsOn] = useState(pushEnabled);
   const [alertsBusy, setAlertsBusy] = useState(false);
+  const [alertsSheet, setAlertsSheet] = useState(false);
   const { reportId, sessionId } = cuimsData?.attendance ?? {};
 
   // Register again on every open, in case the server restarted, and when the ids change
@@ -177,6 +178,7 @@ export default function App() {
       if (alertsOn) await disablePush(reportId);
       else await enablePush({ reportId, sessionId }, true);
       setAlertsOn(!alertsOn);
+      setAlertsSheet(false);
       showToast(alertsOn ? 'Attendance alerts are off' : 'Attendance alerts are on', false);
     } catch (err) {
       showToast(err instanceof TypeError ? SERVER_DOWN : err.message, true);
@@ -284,7 +286,7 @@ export default function App() {
   const topBar = (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <h2 className="text-[24px] max-[360px]:text-[21px] font-bold leading-tight tracking-[-0.02em]">
+        <h2 className="text-[24px] max-[380px]:text-[21px] font-bold leading-tight tracking-[-0.02em]">
           {greeting}
         </h2>
         {compliment && (
@@ -292,12 +294,23 @@ export default function App() {
         )}
         <p className="mt-0.5 text-[15px] font-medium">{dateLabel}</p>
       </div>
-      <div className="flex shrink-0 gap-2 max-[360px]:gap-1.5">
+      <div className="flex shrink-0 gap-1.5">
+        {alertsOn && cuimsToken && (
+          <button
+            onClick={() => setAlertsSheet(true)}
+            aria-label="Attendance alerts are on"
+            title="Attendance alerts"
+            className={`press relative flex h-10 w-10 items-center justify-center rounded-full ${simple ? "bg-ink/[0.06] text-ink" : "bg-white/20 text-white"}`}
+          >
+            <HiBell className="h-6 w-6" />
+            <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-[#3EDC84] ring-2 ring-white" />
+          </button>
+        )}
         <button
           onClick={toggleStyle}
           aria-label={simple ? "Switch to the colourful look" : "Switch to the simple look"}
           title={simple ? "Colourful look" : "Simple look"}
-          className={`press flex h-11 w-11 max-[360px]:h-10 max-[360px]:w-10 items-center justify-center rounded-full ${simple ? "bg-accent-soft text-accent" : "bg-white/20 text-white"}`}
+          className={`press flex h-10 w-10 items-center justify-center rounded-full ${simple ? "bg-accent-soft text-accent" : "bg-white/20 text-white"}`}
         >
           <HiSwatch className="h-6 w-6" />
         </button>
@@ -305,7 +318,7 @@ export default function App() {
           <button
             key={p.id}
             onClick={() => setViewer(p.id)}
-            className={`press flex h-11 w-11 max-[360px]:h-10 max-[360px]:w-10 items-center justify-center rounded-full text-[15px] font-semibold transition-colors ${
+            className={`press flex h-10 w-10 items-center justify-center rounded-full text-[15px] font-semibold transition-colors ${
               viewer === p.id ? (simple ? "bg-ink text-white" : "bg-white text-ink") : simple ? "bg-ink/[0.06] text-ink" : "bg-white/20 text-white"
             }`}
           >
@@ -329,6 +342,9 @@ export default function App() {
       >
         {toast.text}
       </div>
+      <BottomSheet open={alertsSheet} onClose={() => setAlertsSheet(false)} label="Attendance alerts">
+        <AlertsCard on={alertsOn} busy={alertsBusy} supported onToggle={handleToggleAlerts} />
+      </BottomSheet>
       {loginSheet && cuimsToken && (
         <BottomSheet open={loginSheet === "open"} onClose={closeLoginSheet} label="University login">
           <Login onLoginSuccess={handleCuimsLogin} onCancel={closeLoginSheet} onBusyChange={handleReading} />
@@ -410,7 +426,7 @@ export default function App() {
             {simple ? (
               <>
                 <SimplePersonToggle people={PEOPLE} active={viewer} onChange={setViewer} />
-                <SimpleScheduleList person={PEOPLE[viewer]} day={selectedDay} isToday={isViewingToday} nowMin={nowMin} />
+                <SimpleScheduleList person={PEOPLE[viewer]} day={selectedDay} isToday={isViewingToday} nowMin={nowMin} nowSec={nowSec} />
               </>
             ) : (
             <ScheduleList
@@ -420,6 +436,7 @@ export default function App() {
               today={realToday}
               onSelectDay={setSelectedDay}
               nowMin={nowMin}
+              nowSec={nowSec}
             />
             )}
           </div>
@@ -465,7 +482,7 @@ export default function App() {
 
                 <UpdateBar updatedAt={updatedAt("cuims_updated_at")} now={now} busy={refreshing} note="No login needed" onUpdate={() => refreshAttendance(false)} />
 
-                {reportId && attendanceView === "now" && (
+                {reportId && !alertsOn && attendanceView === "now" && (
                   <AlertsCard on={alertsOn} busy={alertsBusy} supported={pushSupported()} onToggle={handleToggleAlerts} />
                 )}
 

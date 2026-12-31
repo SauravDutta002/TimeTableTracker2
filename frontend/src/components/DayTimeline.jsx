@@ -1,76 +1,125 @@
 import { useState } from "react";
 import { PERIODS } from "../data/timetable.js";
-import { durationLabel, getSubjectName, minutesToLabel, timeToMinutes } from "../utils/schedule.js";
-import { deep, subjectColor, tint } from "../utils/colors.js";
+import { dayBlocks, durationLabel, getSubjectName, isClass, minutesToLabel, timeToMinutes } from "../utils/schedule.js";
+import { deep, onColor, subjectColor, subjectInitials, tint } from "../utils/colors.js";
 
 const DAY_START = timeToMinutes(PERIODS[0].start);
 const DAY_END = timeToMinutes(PERIODS[PERIODS.length - 1].end);
 const at = (min) => ((min - DAY_START) / (DAY_END - DAY_START)) * 100;
+const TICKS = [...PERIODS.filter((_, i) => i % 2 === 0).map((p) => timeToMinutes(p.start)), DAY_END];
+const place = (b, gap = 2) => ({ left: `calc(${at(b.start)}% + ${gap / 2}px)`, width: `calc(${at(b.end) - at(b.start)}% - ${gap}px)` });
+const shortDuration = (min) => (min < 60 ? `${min}m` : `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ""}`);
 
-/** Both people's day in subject colours, with shared free time in green. Tap a class for details. */
+/** Both people's day in subject colours, with the time they share marked across both. Tap a class for details. */
 export default function DayTimeline({ people, day, blocks, nowMin }) {
-  const [picked, setPicked] = useState(null);
+  const [picked, setPicked] = useState(null); // "personId|start"
   const showNow = nowMin != null && nowMin >= DAY_START && nowMin <= DAY_END;
-  const person = picked && people.find((p) => p.id === picked.id);
-  const slot = person?.schedule[day]?.[picked.i];
+  const rows = people.map((person) => ({ person, blocks: dayBlocks(person.schedule[day] ?? []) }));
+  // The parts of someone's free time that the other person doesn't share
+  const alone = (b) => {
+    const parts = [];
+    let start = b.start;
+    for (const s of blocks) {
+      if (s.end <= b.start || s.start >= b.end) continue;
+      if (s.start > start) parts.push({ start, end: s.start });
+      start = Math.max(start, s.end);
+    }
+    if (start < b.end) parts.push({ start, end: b.end });
+    return parts;
+  };
+
+  const row = rows.find((r) => picked?.startsWith(`${r.person.id}|`));
+  const chosen = row?.blocks.find((b) => `${row.person.id}|${b.start}` === picked);
 
   return (
     <section className="card p-5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-[19px] font-bold tracking-[-0.01em] text-ink">Your day together</h2>
-        <span className="flex items-center gap-1.5 text-[14px] text-ink-soft">
-          <span className="h-3 w-3 rounded-[4px] bg-[#8FE8B2]" /> Both free
-        </span>
-      </div>
+      <h2 className="text-[19px] font-bold tracking-[-0.01em] text-ink">Your day together</h2>
 
-      <div className="mt-4 flex gap-3">
-        <div className="flex shrink-0 flex-col gap-2 py-2">
-          {people.map((p) => (
-            <span key={p.id} className="flex h-10 items-center text-[14px] font-semibold text-ink">{p.name}</span>
+      <div className="mt-4 flex gap-2.5">
+        <div className="flex shrink-0 flex-col gap-2 py-1.5">
+          {people.map((p, i) => (
+            <span key={p.id} className="flex h-13 items-center">
+              <span title={p.name} aria-label={p.name} className={`flex h-9 w-9 items-center justify-center rounded-full text-[15px] font-bold ${i === 0 ? "bg-accent text-white" : "bg-[#FFDDD3] text-[#7A2410]"}`}>{p.initials}</span>
+            </span>
           ))}
         </div>
-        <div className="relative flex flex-1 flex-col gap-2 py-2">
-          {blocks.map((b) => (
-            <div key={b.start} className="free-glow absolute inset-y-0 rounded-xl bg-[#A9F0C4]" style={{ left: `${at(b.start)}%`, width: `${at(b.end) - at(b.start)}%` }} />
-          ))}
-          {people.map((p) => (
-            <div key={p.id} className="relative h-10">
-              {PERIODS.map((period, i) => {
-                const s = p.schedule[day]?.[i];
-                if (!s || (s.type !== "class" && s.type !== "lab")) return null;
-                const start = timeToMinutes(period.start);
-                const active = slot && picked.id === p.id && picked.i === i;
-                return (
-                  <button
-                    key={i}
-                    onClick={() => setPicked(active ? null : { id: p.id, i })}
-                    aria-pressed={!!active}
-                    aria-label={`${p.name}, ${getSubjectName(s.subject)}, ${minutesToLabel(start)}`}
-                    className="grow-in absolute inset-y-0"
-                    style={{ left: `calc(${at(start)}% + 1px)`, width: `calc(${at(timeToMinutes(period.end)) - at(start)}% - 2px)`, animationDelay: `${i * 45}ms` }}
-                  >
-                    <span
-                      className={`spring block h-full rounded-[10px] transition-transform duration-300 ${active ? "scale-y-[1.18]" : ""}`}
-                      style={{ background: subjectColor(s.subject), boxShadow: active ? "0 0 0 2px #fff, 0 0 0 4px #14171F" : undefined }}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-          {showNow && (
-            <div className="pointer-events-none absolute -inset-y-1 w-[3px] -translate-x-1/2 rounded-full bg-ink ring-2 ring-white" style={{ left: `${at(nowMin)}%` }} />
-          )}
+
+        <div className="min-w-0 flex-1">
+          <div className="relative flex flex-col gap-2 py-1.5">
+            {blocks.map((b, i) => (
+              <div key={b.start} className="grow-in absolute inset-y-0 flex items-center justify-center rounded-2xl bg-[#C4F5D7] ring-2 ring-inset ring-[#7EE2A6]" style={{ ...place(b), animationDelay: `${300 + i * 90}ms` }}>
+                <span className="text-center text-[12px] font-extrabold leading-tight tracking-[-0.02em] text-[#0B5A30] max-[360px]:text-[11px]">
+                  {b.duration > 50 && <span className={`block ${b.duration <= 100 ? "max-[360px]:hidden" : ""}`}>Both free</span>}
+                  {shortDuration(b.duration)}
+                </span>
+              </div>
+            ))}
+
+            {rows.map(({ person, blocks: own }) => (
+              <div key={person.id} className="relative h-13">
+                {own.map((b, i) => {
+                  if (!isClass(b)) return alone(b).map((part) => <span key={part.start} className="absolute inset-y-0 rounded-xl border-2 border-dashed border-[#D5DCEC]" style={place(part)} />);
+                  const color = subjectColor(b.subject);
+                  const id = `${person.id}|${b.start}`;
+                  const on = picked === id;
+                  const live = showNow && nowMin >= b.start && nowMin < b.end;
+                  const over = showNow && nowMin >= b.end;
+                  return (
+                    <button
+                      key={b.start}
+                      onClick={() => setPicked(on ? null : id)}
+                      aria-pressed={on}
+                      aria-label={`${person.name}, ${getSubjectName(b.subject)}, ${minutesToLabel(b.start)} to ${minutesToLabel(b.end)}`}
+                      className="grow-in absolute inset-y-0"
+                      style={{ ...place(b), animationDelay: `${i * 60}ms`, zIndex: on ? 1 : undefined }}
+                    >
+                      <span
+                        className={`spring flex h-full items-center justify-center overflow-hidden rounded-xl font-extrabold tracking-[-0.03em] transition-all duration-300 ${b.end - b.start > 50 ? "text-[14px]" : "text-[12px] max-[360px]:text-[10px]"} ${on ? "scale-y-[1.14]" : ""}`}
+                        style={{
+                          background: color,
+                          color: onColor(color),
+                          opacity: on || live ? 1 : chosen ? 0.4 : over ? 0.5 : 1,
+                          boxShadow: on ? `0 8px 18px color-mix(in srgb, ${color} 55%, transparent)` : undefined,
+                        }}
+                      >
+                        {subjectInitials(getSubjectName(b.subject))}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+
+            {showNow && (
+              <div className="pointer-events-none absolute -bottom-1 -top-1 z-[2] w-[3px] -translate-x-1/2 rounded-full bg-ink ring-2 ring-white transition-[left] duration-1000" style={{ left: `${at(nowMin)}%` }}>
+                <span className="absolute -top-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rounded-full bg-ink ring-2 ring-white" />
+              </div>
+            )}
+          </div>
+
+          <div aria-hidden="true" className="relative mt-1.5 h-4">
+            {TICKS.map((t, i) => (
+              <span key={t} className={`absolute text-[12px] font-medium tabular-nums text-ink-soft ${i === 0 ? "" : i === TICKS.length - 1 ? "-translate-x-full" : "-translate-x-1/2"}`} style={{ left: `${at(t)}%` }}>
+                {minutesToLabel(t).replace(/ [AP]M/, "")}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
 
-      {slot ? (
-        <p key={`${picked.id}${picked.i}`} className="spring-in mt-4 rounded-2xl px-4 py-3 text-[15px] leading-snug" style={{ background: tint(subjectColor(slot.subject), 18), color: deep(subjectColor(slot.subject)) }}>
-          <span className="block font-bold">{getSubjectName(slot.subject)}</span>
-          {[person.name, minutesToLabel(timeToMinutes(PERIODS[picked.i].start)), slot.room.replace("Block-", "")].filter(Boolean).join(" · ")}
-        </p>
+      {chosen ? (
+        <div key={picked} className="spring-in mt-4 flex items-center gap-3 rounded-2xl p-3" style={{ background: tint(subjectColor(chosen.subject), 18), color: deep(subjectColor(chosen.subject)) }}>
+          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-[15px] font-extrabold" style={{ background: subjectColor(chosen.subject), color: onColor(subjectColor(chosen.subject)) }}>
+            {subjectInitials(getSubjectName(chosen.subject))}
+          </span>
+          <p className="min-w-0 text-[14px] font-medium leading-snug tabular-nums">
+            <span className="block text-[16px] font-bold">{getSubjectName(chosen.subject)}</span>
+            {minutesToLabel(chosen.start)} – {minutesToLabel(chosen.end)}
+            <span className="block">{[row.person.name, chosen.room.replace("Block-", ""), chosen.faculty !== "Staff" && chosen.faculty].filter(Boolean).join(" · ")}</span>
+          </p>
+        </div>
       ) : (
-        <p className="mt-3 text-[14px] text-ink-soft">Tap a colour to see the class</p>
+        <p className="mt-3 text-[14px] text-ink-soft">Tap a class to see its details</p>
       )}
 
       <ul className="mt-3 flex flex-col gap-2">

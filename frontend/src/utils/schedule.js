@@ -98,10 +98,14 @@ export function getStatusAt(person, day, seconds) {
     const slot = daySchedule[i];
     if (!slot) continue;
 
-    const start = timeToSeconds(period.start);
-    const end = timeToSeconds(period.end);
+    let start = timeToSeconds(period.start);
+    let end = timeToSeconds(period.end);
 
     if (seconds >= start && seconds < end) {
+      // A double period is one class: count to its real end
+      const same = (other) => other && ["type", "subject", "room", "faculty"].every((k) => other[k] === slot[k]);
+      for (let j = i - 1; same(daySchedule[j]); j--) start = timeToSeconds(PERIODS[j].start);
+      for (let j = i + 1; same(daySchedule[j]); j++) end = timeToSeconds(PERIODS[j].end);
       const progress = (seconds - start) / (end - start);
       return {
         type: slot.type,
@@ -203,3 +207,21 @@ export const STATUS_META = {
   free: { label: "Free", color: "#34d399" },
   off: { label: "Free", color: "#34d399" },
 };
+
+export const isClass = (slot) => slot?.type === "class" || slot?.type === "lab";
+
+const FREE = { type: "free", subject: "Free Period", room: "", faculty: "" };
+
+/** Back-to-back periods of the same class, or of free time, become one block. Covers the whole college day. */
+export function dayBlocks(slots) {
+  const blocks = [];
+  PERIODS.forEach((_, i) => {
+    const slot = isClass(slots[i]) ? slots[i] : FREE;
+    const start = timeToMinutes(PERIODS[i].start);
+    const end = timeToMinutes(PERIODS[i].end);
+    const last = blocks[blocks.length - 1];
+    if (last && last.end === start && ["type", "subject", "room", "faculty"].every((k) => last[k] === slot[k])) last.end = end;
+    else blocks.push({ ...slot, start, end });
+  });
+  return blocks;
+}

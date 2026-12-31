@@ -1,33 +1,12 @@
 import { useState } from "react";
 import { DAYS, PERIODS } from "../data/timetable.js";
-import { durationLabel, minutesToLabel, timeToMinutes, getSubjectName } from "../utils/schedule.js";
+import ClassProgress from "./ClassProgress.jsx";
+import { countdownLabel, dayBlocks, durationLabel, isClass, minutesToLabel, timeToMinutes, getSubjectName } from "../utils/schedule.js";
 import { deep, onColor, subjectColor, subjectInitials, tint } from "../utils/colors.js";
 
 const HOUR_HEIGHT = 84;
 const px = (minutes) => (minutes / 60) * HOUR_HEIGHT;
-/** The running class is in full colour, with the part already done in a second shade. */
-function liveBackground(color, done) {
-  const shade = onColor(color) === "#FFFFFF" ? `color-mix(in srgb, ${color} 78%, black)` : `color-mix(in srgb, ${color} 68%, white)`;
-  return `linear-gradient(to bottom, ${shade} ${done}%, ${color} ${done}%)`;
-}
-const isClass = (slot) => slot?.type === "class" || slot?.type === "lab";
 const shortTime = (minutes) => minutesToLabel(minutes).replace(/ [AP]M/, "");
-
-/** Back-to-back periods of the same class become one block. Free time after the last class is dropped. */
-function toBlocks(slots) {
-  const blocks = [];
-  slots.forEach((slot, i) => {
-    if (!slot) return;
-    const start = timeToMinutes(PERIODS[i].start);
-    const end = timeToMinutes(PERIODS[i].end);
-    const last = blocks[blocks.length - 1];
-    if (last && last.end === start && ["type", "subject", "room", "faculty"].every((k) => last[k] === slot[k])) last.end = end;
-    else blocks.push({ ...slot, start, end });
-  });
-  while (blocks.length && !isClass(blocks[blocks.length - 1])) blocks.pop();
-  while (blocks.length && !isClass(blocks[0])) blocks.shift();
-  return blocks;
-}
 
 function ViewSwitch({ view, onChange }) {
   return (
@@ -42,7 +21,8 @@ function ViewSwitch({ view, onChange }) {
   );
 }
 
-function DayView({ blocks, nowMin }) {
+function DayView({ blocks, nowSec }) {
+  const nowMin = nowSec == null ? null : nowSec / 60;
   const dayStart = blocks[0].start;
   const dayEnd = blocks[blocks.length - 1].end;
   const showNow = nowMin != null && nowMin >= dayStart && nowMin < dayEnd;
@@ -55,40 +35,54 @@ function DayView({ blocks, nowMin }) {
         const live = nowMin != null && nowMin >= b.start && nowMin < b.end;
         const past = nowMin != null && nowMin >= b.end;
         const long = b.end - b.start > 50;
+        const bar = free ? { fill: "#0F7A43", track: "rgb(11 74 40 / 0.16)" } : { track: onColor(color) === "#FFFFFF" ? "rgb(255 255 255 / 0.3)" : "rgb(0 0 0 / 0.22)" };
         const details = [b.room.replace("Block-", ""), b.faculty !== "Staff" && b.faculty].filter(Boolean).join(" · ");
         return (
           <li key={b.start} className="absolute inset-x-0 flex gap-3" style={{ top: px(b.start - dayStart), height: px(b.end - b.start) - 5 }}>
             <span className={`w-11 shrink-0 pt-1.5 text-right text-[14px] tabular-nums ${live ? "font-bold text-ink" : "font-medium text-ink-soft"}`}>{shortTime(b.start)}</span>
             <div
-              className={`slide-in flex min-w-0 flex-1 gap-3 overflow-hidden rounded-[18px] px-4 ${free ? "items-center" : long ? "flex-col justify-between py-3.5" : "items-center"}`}
+              className={`slide-in relative flex min-w-0 flex-1 gap-3 overflow-hidden rounded-[18px] px-4 ${long ? "flex-col justify-between py-3.5" : live ? "items-start pt-2" : "items-center"}`}
               style={{
-                background: free ? "#E3F9EB" : live ? liveBackground(color, ((nowMin - b.start) / (b.end - b.start)) * 100) : tint(color, past ? 14 : 26),
+                background: free ? (live ? "#BDF3D1" : "#E3F9EB") : live ? color : tint(color, past ? 14 : 26),
                 color: live && !free ? onColor(color) : deep(color),
                 animationDelay: `${i * 60}ms`,
               }}
             >
-              <div className={free ? "flex w-full justify-between text-[15px] font-semibold" : "min-w-0 flex-1"}>
+              <div className={free ? "flex w-full justify-between text-[16px] font-semibold" : "min-w-0 flex-1"}>
                 {free ? (
-                  <><span>Free</span><span className="font-medium">{durationLabel(b.end - b.start)}</span></>
+                  <><span>Free</span>{!long && <span className="text-[15px] font-medium">{live ? `${countdownLabel(b.end * 60 - nowSec)} left` : durationLabel(b.end - b.start)}</span>}</>
                 ) : (
                   <>
                     <p className={`text-[17px] font-bold leading-tight tracking-[-0.01em] ${long ? "" : "truncate"}`}>{getSubjectName(b.subject)}</p>
-                    <p className="mt-1 truncate text-[14px] font-medium">{details}</p>
+                    <p className={`flex justify-between gap-3 text-[14px] font-medium ${live && !long ? "" : "mt-1"}`}>
+                      <span className="truncate">{details}</span>
+                      {live && !long && <span className="shrink-0 font-semibold tabular-nums">{countdownLabel(b.end * 60 - nowSec)} left</span>}
+                    </p>
                   </>
                 )}
               </div>
-              {!free && long && (
-                <p className="flex justify-between text-[14px] font-semibold tabular-nums">
-                  <span>{b.type === "lab" ? "Lab" : "Class"}<span className="max-[360px]:hidden">, {durationLabel(b.end - b.start)}</span></span>
-                  <span>Until {minutesToLabel(b.end)}</span>
-                </p>
+              {long && (
+                <div>
+                  {live && <ClassProgress done={(nowMin - b.start) / (b.end - b.start)} {...bar} className="mb-2.5 h-3" />}
+                  <p className="flex justify-between gap-2 text-[14px] font-semibold tabular-nums">
+                    {live ? (
+                      <span>{countdownLabel(b.end * 60 - nowSec)} left</span>
+                    ) : free ? (
+                      <span>{durationLabel(b.end - b.start)}</span>
+                    ) : (
+                      <span>{b.type === "lab" ? "Lab" : "Class"}<span className="max-[360px]:hidden">, {durationLabel(b.end - b.start)}</span></span>
+                    )}
+                    <span>Until {minutesToLabel(b.end)}</span>
+                  </p>
+                </div>
               )}
+              {live && !long && <ClassProgress done={(nowMin - b.start) / (b.end - b.start)} {...bar} className="absolute inset-x-4 bottom-2 h-2" />}
             </div>
           </li>
         );
       })}
       {showNow && (
-        <li aria-label={`Now, ${minutesToLabel(nowMin)}`} className="pointer-events-none absolute left-[50px] flex items-center" style={{ top: px(nowMin - dayStart) }}>
+        <li aria-label={`Now, ${minutesToLabel(Math.floor(nowMin))}`} className="pointer-events-none absolute left-[50px] flex items-center" style={{ top: px(nowMin - dayStart) }}>
           <span className="h-3 w-3 -translate-y-1/2 rounded-full bg-ink ring-2 ring-white" />
         </li>
       )}
@@ -149,9 +143,9 @@ function WeekView({ person, day, today, nowMin, onSelectDay }) {
   );
 }
 
-export default function ScheduleList({ person, day, today, nowMin, onSelectDay, toggle }) {
+export default function ScheduleList({ person, day, today, nowMin, nowSec, onSelectDay, toggle }) {
   const [view, setView] = useState("day");
-  const blocks = toBlocks(person.schedule[day] ?? []);
+  const blocks = dayBlocks(person.schedule[day] ?? []);
   const classes = blocks.filter(isClass);
   const isToday = day === today;
 
@@ -172,9 +166,9 @@ export default function ScheduleList({ person, day, today, nowMin, onSelectDay, 
             <h3 className="text-[26px] font-extrabold leading-none tracking-[-0.025em] text-ink">
               {classes.length} {classes.length === 1 ? "class" : "classes"}
             </h3>
-            <p className="text-[15px] font-medium tabular-nums text-ink-soft">{minutesToLabel(blocks[0].start)} – {minutesToLabel(blocks[blocks.length - 1].end)}</p>
+            <p className="text-[15px] font-medium tabular-nums text-ink-soft">{minutesToLabel(classes[0].start)} – {minutesToLabel(classes[classes.length - 1].end)}</p>
           </div>
-          <DayView blocks={blocks} nowMin={isToday ? nowMin : null} />
+          <DayView blocks={blocks} nowSec={isToday ? nowSec : null} />
         </div>
       )}
     </>
