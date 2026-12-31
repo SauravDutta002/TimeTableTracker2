@@ -16,7 +16,7 @@ function keepOldSections(oldData, newData) {
 function notifyChanges(oldData, newData) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   diffCuimsData(oldData, newData).forEach((notif) => {
-    const options = { body: notif.body, tag: notif.tag, icon: '/icons/icon-192.png' };
+    const options = { body: notif.body, tag: notif.tag, icon: '/icons/logo-192.png' };
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready
         .then((registration) => registration.showNotification(notif.title, options))
