@@ -100,7 +100,7 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
 
   return (
     <div 
-      className={`animate-fade-up rounded-[24px] bg-gradient-to-b from-white/60 to-white/30 ring-1 ring-emerald-900/5 shadow-sm backdrop-blur-md overflow-hidden transition-all duration-300 ${isExpanded ? 'bg-white/80' : ''}`}
+      className={`animate-fade-up comic-card  overflow-hidden transition-all duration-300 ${isExpanded ? 'bg-white/80' : ''}`}
       style={{ animationDelay: `${delay}ms` }}
     >
       <div 

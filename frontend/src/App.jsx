@@ -28,6 +28,8 @@ import OTPModal from "./components/OTPModal.jsx";
 import Login from "./pages/Login.jsx";
 import AttendanceCard from "./components/AttendanceCard.jsx";
 import MarksCard from "./components/MarksCard.jsx";
+import CgpaCard from "./components/CgpaCard.jsx";
+import BeagleScene, { SleepyBeagle } from "./components/BeagleScene.jsx";
 import PerformanceChart from "./components/PerformanceChart.jsx";
 import { parvaazGreeting, simpleGreeting } from "./data/greetings.js";
 import useDataSync from "./hooks/useDataSync.js";
@@ -48,15 +50,12 @@ function StatusRing({ status, id }) {
   );
 }
 
-const BANNERS = ["/totoro_banner.png", "/noface_banner.png", "/totoro_sleeping.png"];
-
 export default function App() {
   const [now, setNow] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState(DEFAULT_DAY);
   const [activeTab, setActiveTab] = useState(() => localStorage.getItem("active_tab") || "today");
   const [hasIdentified, setHasIdentified] = useState(() => localStorage.getItem("user_identity") !== null);
   const [viewer, setViewer] = useState(() => localStorage.getItem("user_identity") || "you");
-  const [bannerIndex, setBannerIndex] = useState(0);
   const [cuimsToken, setCuimsToken] = useState(() => localStorage.getItem("cuims_token") || null);
   const [cuimsData, setCuimsData] = useState(() => {
     const saved = localStorage.getItem("cuims_data");
@@ -182,10 +181,8 @@ export default function App() {
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
-    const bannerId = setInterval(() => setBannerIndex((prev) => (prev + 1) % BANNERS.length), 5000);
     return () => {
       clearInterval(id);
-      clearInterval(bannerId);
     };
   }, []);
 
@@ -256,7 +253,7 @@ export default function App() {
         <div className="safe-top mx-auto flex min-h-screen w-full max-w-md flex-col px-4 pb-28 pt-6">
         <header className="mb-5 flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-[24px] font-serif font-bold leading-snug tracking-tight text-emerald-950">
+            <h2 className="text-[27px] font-serif font-semibold leading-tight text-emerald-950">
               {greeting}
             </h2>
             {compliment && (
@@ -285,19 +282,13 @@ export default function App() {
 
         {activeTab === "today" && (
           <div key="today" className="animate-fade-up mt-5 flex flex-col gap-3">
-            <div className="rounded-[28px] bg-gradient-to-b from-white/60 to-white/30 p-4 ring-1 ring-emerald-900/5 shadow-sm backdrop-blur-md overflow-hidden">
-              <div className="relative -mx-4 -mt-4 mb-2 h-40 bg-[#F4F1EA]">
-                {BANNERS.map((src, idx) => (
-                  <img
-                    key={src}
-                    src={src}
-                    alt="Ghibli Banner"
-                    className={`absolute inset-0 w-full h-full object-cover mix-blend-multiply transition-opacity duration-1000 ${
-                      idx === bannerIndex ? "opacity-90" : "opacity-0"
-                    }`}
-                  />
-                ))}
-                <div className="absolute inset-0 bg-gradient-to-b from-transparent to-white/90" />
+            <div className="comic-card p-4 overflow-hidden">
+              <div className="-mx-4 -mt-4 mb-3 h-48 overflow-hidden border-b-2 border-emerald-950">
+                <BeagleScene
+                  busy={primaryStatus.type === "class" || primaryStatus.type === "lab"}
+                  hour={now.getHours()}
+                  className="h-full"
+                />
               </div>
               <HeroStatus
                 status={primaryStatus}
@@ -329,8 +320,8 @@ export default function App() {
               <StatCard
                 gradient={
                   freeNowBlock
-                    ? "from-[#C4D7B2] to-[#A0C49D]"
-                    : "from-[#E5E0D8] to-[#D5D0C8]"
+                    ? "from-[#BFE3A8] to-[#BFE3A8]"
+                    : "from-white to-white"
                 }
                 label="Free To Meet"
                 value={freeNowBlock ? "Yes" : "No"}
@@ -348,7 +339,7 @@ export default function App() {
               />
 
               <StatCard
-                gradient="from-[#E2D4E1] to-[#C9B9C7]"
+                gradient="from-[#BDE3F5] to-[#BDE3F5]"
                 label="Free Windows"
                 value={upcomingBlocks.length}
                 unit={isViewingToday ? "left today" : "today"}
@@ -356,7 +347,7 @@ export default function App() {
               />
 
               <StatCard
-                gradient="from-[#F2D7B4] to-[#E3BE92]"
+                gradient="from-[#FBDD7E] to-[#FBDD7E]"
                 label="Longest Window"
                 value={longestBlock ? durationLabel(longestBlock.duration).split(" ")[0] : "–"}
                 unit={longestBlock ? durationLabel(longestBlock.duration).split(" ")[1] : ""}
@@ -402,12 +393,12 @@ export default function App() {
             ) : (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between px-2 mb-2">
-                  <h3 className="text-sm font-semibold text-emerald-950/80 uppercase tracking-wider flex items-center gap-3">
+                  <h3 className="font-serif text-lg font-semibold text-emerald-950 flex items-center gap-3">
                     {cuimsData?.profile?.name && cuimsData.profile.name !== 'Unknown' ? `${cuimsData.profile.name.split(' ')[0]}'s Attendance` : 'Your Attendance'}
                     <button 
                       onClick={() => setShowFilter(!showFilter)}
                       className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold transition-all shadow-sm ${
-                        showFilter ? 'bg-emerald-600 text-white ring-2 ring-emerald-600/30' : 'bg-emerald-900/10 text-emerald-900 hover:bg-emerald-900/20'
+                        showFilter ? 'bg-emerald-950 text-white' : 'bg-emerald-900/10 text-emerald-900 hover:bg-emerald-900/20'
                       }`}
                     >
                       <HiOutlineAdjustmentsHorizontal className="w-3.5 h-3.5" />
@@ -416,7 +407,7 @@ export default function App() {
                   </h3>
                   <button 
                     onClick={handleLogout}
-                    className="text-xs font-medium text-emerald-700/60 hover:text-emerald-700 transition-colors"
+                    className="text-xs font-semibold text-emerald-950/60 hover:text-emerald-950 transition-colors"
                   >
                     Logout
                   </button>
@@ -433,7 +424,7 @@ export default function App() {
                       <button
                         onClick={handleEnableAlerts}
                         disabled={alertsBusy}
-                        className="shrink-0 rounded-full bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
+                        className="press shrink-0 rounded-full bg-[#D93A34] px-3 py-1.5 text-[11px] font-bold text-white disabled:opacity-50"
                       >
                         {alertsBusy ? 'Turning on...' : 'Turn on'}
                       </button>
@@ -480,14 +471,18 @@ export default function App() {
                       );
                     })
                   ) : (
-                    <div className="animate-fade-up rounded-[24px] bg-gradient-to-b from-white/60 to-white/30 p-8 ring-1 ring-emerald-900/5 shadow-sm backdrop-blur-md flex flex-col items-center justify-center text-center">
-                      <span className="text-4xl mb-2">📋</span>
-                      <p className="text-sm text-emerald-950/60 font-medium">No attendance records found.</p>
+                    <div className="animate-fade-up comic-card p-8 flex flex-col items-center justify-center text-center">
+                      <div className="mb-3"><SleepyBeagle /></div>
+                      <p className="text-sm text-emerald-950/70 font-medium">
+                        {cuimsData.attendance.error
+                          ? "The university portal didn't send your attendance. Reopen the app later to try again."
+                          : "No attendance records found."}
+                      </p>
                     </div>
                   )
                 ) : (
-                  <div className="animate-fade-up rounded-[24px] bg-gradient-to-b from-white/60 to-white/30 p-8 ring-1 ring-emerald-900/5 shadow-sm backdrop-blur-md flex flex-col items-center justify-center text-center">
-                    <span className="text-4xl mb-2">⚠️</span>
+                  <div className="animate-fade-up comic-card p-8 flex flex-col items-center justify-center text-center">
+                    <div className="mb-3"><SleepyBeagle /></div>
                     <p className="text-sm text-emerald-950/60 font-medium">
                       Attendance data is currently unavailable. The university portal might be down or updating.
                     </p>
@@ -505,17 +500,19 @@ export default function App() {
             ) : (
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between px-2 mb-2">
-                  <h3 className="text-sm font-semibold text-emerald-950/80 uppercase tracking-wider">
+                  <h3 className="font-serif text-lg font-semibold text-emerald-950">
                     Your Marks
                   </h3>
                   <button 
                     onClick={handleLogout}
-                    className="text-xs font-medium text-emerald-700/60 hover:text-emerald-700 transition-colors"
+                    className="text-xs font-semibold text-emerald-950/60 hover:text-emerald-950 transition-colors"
                   >
                     Logout
                   </button>
                 </div>
                 
+                <CgpaCard />
+
                 {cuimsData?.marks?.sessions?.length > 1 && (
                   <div className="flex overflow-x-auto gap-2 px-1 pb-2 no-scrollbar">
                     {cuimsData.marks.sessions.map((sess) => (
@@ -524,8 +521,8 @@ export default function App() {
                         onClick={() => setActiveSession(sess.value)}
                         className={`whitespace-nowrap rounded-xl px-4 py-2 text-xs font-semibold transition-all ${
                           activeSession === sess.value
-                            ? "bg-emerald-900/10 text-emerald-950"
-                            : "bg-white/40 text-emerald-950/50 hover:bg-white/60"
+                            ? "bg-emerald-950 text-white"
+                            : "bg-white text-emerald-950/70 ring-1 ring-emerald-950/15"
                         }`}
                       >
                         {sess.name}
@@ -543,9 +540,9 @@ export default function App() {
                     ))}
                   </>
                 ) : (
-                  <div className="animate-fade-up rounded-[24px] bg-gradient-to-b from-white/60 to-white/30 p-8 ring-1 ring-emerald-900/5 shadow-sm backdrop-blur-md flex flex-col items-center justify-center text-center">
-                    <span className="text-4xl mb-2">📝</span>
-                    <p className="text-sm text-emerald-950/60 font-medium">No marks data available for this session.</p>
+                  <div className="animate-fade-up comic-card p-8 flex flex-col items-center justify-center text-center">
+                    <div className="mb-3"><SleepyBeagle /></div>
+                    <p className="text-sm text-emerald-950/60 font-medium">No marks from the university portal yet.</p>
                   </div>
                 )}
               </div>

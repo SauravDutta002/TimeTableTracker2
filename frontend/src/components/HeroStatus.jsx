@@ -7,7 +7,7 @@ export default function HeroStatus({ status, isToday, dayLabel, showMascot }) {
 
   const headline = isBusy ? getSubjectName(status.subject) : meta.label;
   const subtitleParts = [];
-  if (isBusy && status.faculty) subtitleParts.push(`By ${status.faculty}`);
+  if (isBusy && status.faculty && status.faculty !== "Staff") subtitleParts.push(`By ${status.faculty}`);
   if (status.room) subtitleParts.push(status.room);
   if (status.start != null && status.end != null) {
     subtitleParts.push(`${minutesToLabel(status.start)} – ${minutesToLabel(status.end)}`);
@@ -35,7 +35,7 @@ export default function HeroStatus({ status, isToday, dayLabel, showMascot }) {
 
       <div className="flex items-center justify-between">
         <div className="min-w-0">
-          <h1 className="mt-1 truncate text-[36px] font-serif font-bold leading-tight tracking-tight text-emerald-950">
+          <h1 className="mt-1 line-clamp-2 text-[32px] font-serif font-semibold leading-[1.1] text-emerald-950">
             {headline}
           </h1>
 

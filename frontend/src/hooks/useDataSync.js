@@ -5,6 +5,11 @@ import { diffCuimsData } from '../utils/diffing';
 // Never replace the last good data with an empty fetch; keep showing the previous attendance.
 const hasAttendance = (data) => !!(data && data.attendance && data.attendance.subjects && data.attendance.subjects.length > 0);
 
+// The portal often returns no marks; keep the last ones instead of blanking the page.
+function keepOldMarks(oldData, newData) {
+  if (!newData.marks?.sessions?.length && oldData?.marks?.sessions?.length) newData.marks = oldData.marks;
+}
+
 function notifyChanges(oldData, newData) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   diffCuimsData(oldData, newData).forEach((notif) => {
@@ -54,6 +59,7 @@ export default function useDataSync(cuimsToken, cuimsData, setCuimsData, setCuim
           newData.attendance.fullStale = true;
         }
 
+        keepOldMarks(cuimsData, newData);
         notifyChanges(cuimsData, newData);
 
         localStorage.setItem("cuims_data", JSON.stringify(newData));
@@ -86,6 +92,7 @@ export default function useDataSync(cuimsToken, cuimsData, setCuimsData, setCuim
                 if (onError) onError('Could not load attendance. Showing saved data');
                 return;
               }
+              keepOldMarks(cuimsData, loginRes.data);
               notifyChanges(cuimsData, loginRes.data);
               localStorage.setItem("cuims_data", JSON.stringify(loginRes.data));
               if (setCuimsToken) setCuimsToken(loginRes.token);

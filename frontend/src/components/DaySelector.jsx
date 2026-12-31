@@ -14,13 +14,13 @@ export default function DaySelector({ selectedDay, todayKey, onSelect }) {
             onClick={() => onSelect(day)}
             className={`press relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-medium transition-colors duration-200 ${
               isSelected
-                ? "bg-emerald-900 text-[#F4F1EA] shadow-[0_0_0_4px_rgba(4,47,46,0.1)]"
-                : "bg-emerald-900/[0.04] text-emerald-950/60 hover:bg-emerald-900/10"
+                ? "bg-[#D93A34] text-white ring-2 ring-emerald-950"
+                : "bg-white text-emerald-950/70 ring-1 ring-emerald-950/15"
             }`}
           >
             {SHORT[day]}
             {isToday && !isSelected && (
-              <span className="absolute bottom-1 h-1 w-1 rounded-full bg-[#FF9187]" />
+              <span className="absolute bottom-1 h-1 w-1 rounded-full bg-[#D93A34]" />
             )}
           </button>
         );

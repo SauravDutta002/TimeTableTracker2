@@ -103,6 +103,7 @@ function renew(w) {
   w.renewing = (async () => {
     try {
       w.entry.cuimsSession = await login(w.uid, w.password, 2);
+      w.entry.loginTime = Date.now();
       w.failures = 0;
       return true;
     } catch (err) {
@@ -135,7 +136,7 @@ async function check(w) {
   try {
     attendance = await getAttendance(w.entry.cuimsSession);
   } catch (err) {
-    if (err.code !== 'SESSION_EXPIRED' || !(await renew(w))) return;
+    if (!['SESSION_EXPIRED', 'PORTAL_INCOMPLETE'].includes(err.code) || !(await renew(w))) return;
     attendance = await getAttendance(w.entry.cuimsSession);
   }
   // Keep the last good counts if the portal returned nothing or only percentages

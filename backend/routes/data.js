@@ -38,13 +38,16 @@ router.post('/push/subscribe', (req, res) => {
 router.get('/refresh', async (req, res) => {
   try {
     let data = await fetchAllData(req.session.cuimsSession);
-    if (data.attendance.error === 'SESSION_EXPIRED' && (await push.renewFor(req.session))) {
+    if (['SESSION_EXPIRED', 'PORTAL_INCOMPLETE'].includes(data.attendance.error) && (await push.renewFor(req.session))) {
       data = await fetchAllData(req.session.cuimsSession);
     }
 
     // Only an expired session should make the client log in again.
     // Never overwrite good cached data with a failed fetch.
-    if (data.attendance.error && data.attendance.error !== 'SESSION_EXPIRED') {
+    // A menu-less session never recovers, so replace it, but at most hourly.
+    const staleIncomplete =
+      data.attendance.error === 'PORTAL_INCOMPLETE' && Date.now() - req.session.loginTime > 60 * 60 * 1000;
+    if (data.attendance.error && data.attendance.error !== 'SESSION_EXPIRED' && !staleIncomplete) {
       return res.status(502).json({
         success: false,
         error: 'The university portal did not return attendance. Try again later.',

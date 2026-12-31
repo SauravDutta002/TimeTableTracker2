@@ -106,12 +106,12 @@ export default function PerformanceChart({ sessionData }) {
   const cy = 120;
 
   return (
-    <div className="animate-fade-up glass-card rounded-[32px] p-6 mb-4 flex flex-col items-center relative overflow-hidden">
+    <div className="animate-fade-up comic-card p-6 mb-4 flex flex-col items-center relative overflow-hidden">
       {/* Decorative background glow */}
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-40 h-40 bg-emerald-400/10 rounded-full blur-3xl pointer-events-none"></div>
 
       <div className="w-full flex items-center justify-between mb-4 relative z-10">
-        <h3 className="font-serif italic font-semibold text-xl text-emerald-950/90 tracking-wide">
+        <h3 className="font-serif font-semibold text-xl text-emerald-950">
           Performance Radar
         </h3>
         <div className="flex gap-2">

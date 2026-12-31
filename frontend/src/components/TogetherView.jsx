@@ -14,14 +14,11 @@ export default function TogetherView({ you, friend, todayKey, nowMin }) {
             key={day}
             className={`group relative overflow-hidden rounded-[28px] p-5 transition-all duration-300 animate-fade-up ${
               isToday
-                ? "bg-white/80 shadow-[0_8px_30px_rgb(0,0,0,0.06)] ring-1 ring-emerald-900/10 scale-[1.02]"
-                : "bg-white/40 hover:bg-white/60 hover:shadow-[0_4px_20px_rgb(0,0,0,0.03)] ring-1 ring-white/60 hover:-translate-y-0.5"
+                ? "comic-card"
+                : "bg-white ring-1 ring-emerald-950/10"
             }`}
             style={{ animationDelay: `${index * 50}ms` }}
           >
-            {isToday && (
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-emerald-100/30 to-transparent" />
-            )}
             
             <div className="relative z-10">
               <div className="mb-3.5 flex items-center justify-between">
@@ -40,7 +37,7 @@ export default function TogetherView({ you, friend, todayKey, nowMin }) {
               </div>
 
               {visibleBlocks.length === 0 ? (
-                <p className="text-[14px] font-medium text-emerald-900/40">
+                <p className="text-[14px] font-medium text-emerald-900/65">
                   {isToday ? "No free time left together today" : "No overlapping free time"}
                 </p>
               ) : (

@@ -212,7 +212,15 @@ async function getHomeSummary(session) {
 
 async function getAttendance(session) {
   const url = await findAttendanceUrl(session);
-  if (!url) return getHomeSummary(session);
+  if (!url) {
+    // Some logins get a home page without its menu; every data page then fails
+    // for that whole session, and only a later login fixes it.
+    const summary = await getHomeSummary(session);
+    if (summary.subjects.length === 0) {
+      throw codedError('The portal opened without its menu', 'PORTAL_INCOMPLETE');
+    }
+    return summary;
+  }
 
   const resp = await session.get(url);
 

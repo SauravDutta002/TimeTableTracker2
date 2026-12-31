@@ -1,4 +1,5 @@
 import { useState } from "react";
+import BeagleScene from "./BeagleScene.jsx";
 
 export default function OTPModal({ onComplete }) {
   const [otp, setOtp] = useState("");
@@ -17,7 +18,10 @@ export default function OTPModal({ onComplete }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-sm rounded-[32px] bg-[#FAF8F2] p-6 ring-1 ring-emerald-900/10 shadow-xl">
+      <div className="w-full max-w-sm comic-card animate-pop-in overflow-hidden p-6">
+        <div className="-mx-6 -mt-6 mb-5 h-40 overflow-hidden border-b-2 border-emerald-950">
+          <BeagleScene hour={new Date().getHours()} className="h-full" />
+        </div>
         <h2 className="mb-2 text-2xl font-serif font-bold text-emerald-950">Welcome!</h2>
         <p className="mb-6 text-sm text-emerald-950/60">
           Enter OTP if you are Parvaaz, or just continue if you are Saurav.
@@ -50,7 +54,7 @@ export default function OTPModal({ onComplete }) {
             </button>
             <button
               type="submit"
-              className="flex-1 rounded-2xl bg-gradient-to-r from-[#A4B6AF] to-[#C5D0CB] px-4 py-3 font-semibold text-emerald-950 hover:opacity-90 active:scale-95 transition-all"
+              className="flex-1 rounded-2xl bg-[#D93A34] px-4 py-3 font-semibold text-white hover:opacity-90 active:scale-95 transition-all"
             >
               Enter
             </button>

@@ -15,8 +15,8 @@ export default defineConfig({
         name: 'Timetable Tracker',
         short_name: 'Timetable',
         description: 'Track your class schedule and your friends’ schedules, see who is free, and find time to meet.',
-        theme_color: '#000000',
-        background_color: '#000000',
+        theme_color: '#EAF6FC',
+        background_color: '#EAF6FC',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',
@@ -29,6 +29,8 @@ export default defineConfig({
       },
       workbox: {
         importScripts: ['push-sw.js'],
+        // Old theme art, no longer shown: don't make phones download it
+        globIgnores: ['ghibli-bg.jpg', 'mascot.png', 'noface_banner.png', 'totoro_*.png'],
         globPatterns: ['**/*.{js,css,html,png,svg,woff2}'],
       },
     }),

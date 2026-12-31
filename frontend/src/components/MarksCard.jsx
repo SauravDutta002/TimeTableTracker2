@@ -38,7 +38,7 @@ export default function MarksCard({ subject }) {
   }
 
   return (
-    <div className="animate-fade-up rounded-[24px] bg-gradient-to-b from-white/60 to-white/30 p-4 ring-1 ring-emerald-900/5 shadow-sm backdrop-blur-md mb-3">
+    <div className="animate-fade-up comic-card p-4 mb-3">
       <div className="flex items-start justify-between gap-3 mb-3">
         <h3 className="font-semibold text-sm text-emerald-950 leading-snug">
           {name}

@@ -42,12 +42,13 @@ export default function ScheduleList({ person, day, isToday, nowMin }) {
         return (
           <div
             key={i}
-            className={`flex items-center gap-3 rounded-2xl p-3 transition-colors ${
-              isCurrent ? "bg-white/80 ring-1 ring-emerald-900/10 shadow-sm" : "bg-white/40"
+            style={{ animationDelay: `${i * 45}ms` }}
+            className={`animate-fade-up flex items-center gap-3 rounded-2xl p-3 transition-colors ${
+              isCurrent ? "bg-[#FFF3C9] ring-2 ring-emerald-950" : "bg-white ring-1 ring-emerald-950/10"
             }`}
           >
             <div className={`h-9 w-1 shrink-0 rounded-full ${TYPE_BAR[slot.type]}`} />
-            <div className="w-[64px] shrink-0 text-[12px] leading-tight text-emerald-950/50">
+            <div className="w-[64px] shrink-0 text-[12px] leading-tight text-emerald-950/65">
               {minutesToLabel(start)}
             </div>
             <div className="min-w-0 flex-1">
@@ -60,7 +61,7 @@ export default function ScheduleList({ person, day, isToday, nowMin }) {
               </p>
             </div>
             {isCurrent && (
-              <span className="shrink-0 rounded-full bg-rose-400/20 px-2 py-1 text-[10px] font-semibold text-rose-300">
+              <span className="shrink-0 rounded-full bg-[#D93A34] px-2 py-1 text-[10px] font-bold text-white">
                 NOW
               </span>
             )}

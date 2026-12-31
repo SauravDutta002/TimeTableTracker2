@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { API_BASE_URL } from '../config';
-import { HiOutlineAcademicCap } from 'react-icons/hi2';
+import BeagleScene from '../components/BeagleScene.jsx';
 
 export default function Login({ onLoginSuccess }) {
   const [uid, setUid] = useState('');
@@ -46,13 +46,13 @@ export default function Login({ onLoginSuccess }) {
 
   return (
     <div className="flex flex-col items-center justify-center py-4 h-full min-h-[50vh] animate-fade-up w-full">
-      <div className="relative w-full max-w-[320px] rounded-[32px] overflow-hidden p-8 shadow-sm ring-1 ring-emerald-900/5">
-        {/* The beautiful Ghibli background with frosted glass overlay */}
-        <div className="absolute inset-0 bg-[url('/ghibli-bg.jpg')] bg-cover bg-center"></div>
-        <div className="absolute inset-0 bg-white/60 backdrop-blur-xl"></div>
-        
+      <div className="relative w-full max-w-[320px] comic-card overflow-hidden p-6">
+        <div className="-mx-6 -mt-6 mb-5 h-40 overflow-hidden border-b-2 border-emerald-950">
+          <BeagleScene busy={loading} hour={new Date().getHours()} className="h-full" />
+        </div>
+
         <div className="relative z-10 flex flex-col">
-          <p className="mb-8 text-[13px] text-center text-emerald-950/80 leading-relaxed px-2 font-bold mt-2">
+          <p className="mb-5 text-center font-serif text-lg font-semibold leading-snug text-emerald-950">
             Ready to see your latest attendance and marks?
           </p>
 
@@ -68,7 +68,7 @@ export default function Login({ onLoginSuccess }) {
               }}
               disabled={loading}
               autoComplete="username"
-              className="w-full rounded-[20px] bg-white/50 px-4 py-3.5 text-sm font-semibold text-emerald-950 placeholder-emerald-950/40 outline-none transition-all focus:bg-white/70 focus:ring-2 focus:ring-emerald-900/10 shadow-sm backdrop-blur-sm"
+              className="w-full rounded-[20px] bg-emerald-900/5 px-4 py-3.5 text-sm font-semibold text-emerald-950 placeholder-emerald-950/55 outline-none transition-all focus:ring-2 focus:ring-[#3E9BCB]"
             />
 
             <input
@@ -82,15 +82,15 @@ export default function Login({ onLoginSuccess }) {
               }}
               disabled={loading}
               autoComplete="current-password"
-              className="w-full rounded-[20px] bg-white/50 px-4 py-3.5 text-sm font-semibold text-emerald-950 placeholder-emerald-950/40 outline-none transition-all focus:bg-white/70 focus:ring-2 focus:ring-emerald-900/10 shadow-sm backdrop-blur-sm"
+              className="w-full rounded-[20px] bg-emerald-900/5 px-4 py-3.5 text-sm font-semibold text-emerald-950 placeholder-emerald-950/55 outline-none transition-all focus:ring-2 focus:ring-[#3E9BCB]"
             />
 
-            {error && <p className="text-[11px] text-rose-500 text-center font-bold mt-1 bg-white/50 py-2 rounded-xl backdrop-blur-sm">{error}</p>}
+            {error && <p className="text-[11px] text-rose-700 text-center font-bold mt-1 bg-white/50 py-2 rounded-xl backdrop-blur-sm">{error}</p>}
 
             <button
               type="submit"
               disabled={loading}
-              className="mt-2 w-full rounded-[20px] bg-emerald-700/80 px-4 py-3.5 text-sm font-bold tracking-wide text-white shadow-sm hover:bg-emerald-700 active:scale-95 transition-all disabled:opacity-50 disabled:scale-100 disabled:cursor-not-allowed backdrop-blur-sm"
+              className="mt-2 w-full rounded-[20px] bg-[#D93A34] px-4 py-3.5 text-sm font-bold tracking-wide text-white hover:bg-[#C22F2A] active:scale-95 transition-all disabled:opacity-50 disabled:scale-100 disabled:cursor-not-allowed backdrop-blur-sm"
             >
               {loading ? 'Please wait...' : 'Sign In'}
             </button>

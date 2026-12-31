@@ -10,8 +10,8 @@ export default function RingProgress({ progress = 0, size = 56, stroke = 5, id =
       <svg width={size} height={size} className="-rotate-90">
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="rgba(255,255,255,0.95)" />
-            <stop offset="100%" stopColor="rgba(255,255,255,0.65)" />
+            <stop offset="0%" stopColor="#1F2430" />
+            <stop offset="100%" stopColor="#1F2430" />
           </linearGradient>
         </defs>
         <circle
@@ -19,7 +19,7 @@ export default function RingProgress({ progress = 0, size = 56, stroke = 5, id =
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="rgba(255,255,255,0.18)"
+          stroke="rgba(31,36,48,0.14)"
           strokeWidth={stroke}
         />
         <circle
