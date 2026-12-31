@@ -46,8 +46,8 @@ export default function Login({ onLoginSuccess }) {
 
   return (
     <div className="flex flex-col items-center justify-center py-4 h-full min-h-[50vh] animate-fade-up w-full">
-      <div className="relative w-full max-w-[320px] border border-emerald-950 bg-white overflow-hidden p-6">
-        <div className="-mx-6 -mt-6 mb-5 h-40 overflow-hidden border-b border-emerald-950">
+      <div className="relative w-full max-w-[320px] comic-card overflow-hidden p-6">
+        <div className="-mx-6 -mt-6 mb-5 h-44 overflow-hidden border-b-[1.5px] border-emerald-950">
           <BeagleScene busy={loading} hour={new Date().getHours()} className="h-full" />
         </div>
 
@@ -68,7 +68,7 @@ export default function Login({ onLoginSuccess }) {
               }}
               disabled={loading}
               autoComplete="username"
-              className="w-full rounded-none border border-emerald-950/50 bg-transparent px-4 py-3.5 text-sm font-semibold text-emerald-950 placeholder-emerald-950/55 outline-none transition-all focus:ring-2 focus:ring-[#1B1A18]"
+              className="w-full rounded-md bg-emerald-900/5 px-4 py-3.5 text-sm font-semibold text-emerald-950 placeholder-emerald-950/55 outline-none transition-all focus:ring-2 focus:ring-[#3E9BCB]"
             />
 
             <input
@@ -82,22 +82,22 @@ export default function Login({ onLoginSuccess }) {
               }}
               disabled={loading}
               autoComplete="current-password"
-              className="w-full rounded-none border border-emerald-950/50 bg-transparent px-4 py-3.5 text-sm font-semibold text-emerald-950 placeholder-emerald-950/55 outline-none transition-all focus:ring-2 focus:ring-[#1B1A18]"
+              className="w-full rounded-md bg-emerald-900/5 px-4 py-3.5 text-sm font-semibold text-emerald-950 placeholder-emerald-950/55 outline-none transition-all focus:ring-2 focus:ring-[#3E9BCB]"
             />
 
-            {error && <p className="text-[11px] text-rose-700 text-center font-bold mt-1 bg-white/50 py-2 rounded-xl">{error}</p>}
+            {error && <p className="text-[11px] text-rose-700 text-center font-bold mt-1 bg-white/50 py-2 rounded-xl backdrop-blur-sm">{error}</p>}
 
             <button
               type="submit"
               disabled={loading}
-              className="mt-2 w-full rounded-md bg-[#1B1A18] px-4 py-3.5 text-sm font-medium text-white hover:bg-[#3A3833] active:scale-95 transition-all disabled:opacity-50 disabled:scale-100 disabled:cursor-not-allowed"
+              className="mt-2 w-full rounded-md bg-[#E04436] px-4 py-3.5 text-sm font-bold tracking-wide text-white hover:bg-[#C22F2A] active:scale-95 transition-all disabled:opacity-50 disabled:scale-100 disabled:cursor-not-allowed backdrop-blur-sm"
             >
               {loading ? 'Please wait...' : 'Sign In'}
             </button>
           </form>
 
           {status && (
-            <p className="mt-6 text-[11px] text-center text-emerald-950/70 animate-pulse font-medium ">
+            <p className="mt-6 text-[11px] text-center text-emerald-950/70 animate-pulse font-bold tracking-wide uppercase">
               {status}
             </p>
           )}

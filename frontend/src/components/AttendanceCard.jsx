@@ -13,9 +13,9 @@ function recordStatus(rec) {
 }
 
 const STATUS_STYLE = {
-  P: { dot: 'border border-emerald-950', ring: 'ring-emerald-500/40', badge: 'text-emerald-950 border border-emerald-950/40', label: 'Present' },
-  A: { dot: 'bg-emerald-950', ring: 'ring-rose-500/40', badge: 'bg-emerald-950 text-white', label: 'Absent' },
-  L: { dot: 'bg-emerald-950/35', ring: 'ring-sky-500/40', badge: 'italic text-emerald-950/75', label: 'Leave' },
+  P: { dot: 'bg-emerald-500', ring: 'ring-emerald-500/40', badge: 'bg-emerald-100 text-emerald-700', label: 'Present' },
+  A: { dot: 'bg-rose-500', ring: 'ring-rose-500/40', badge: 'bg-rose-100 text-rose-700', label: 'Absent' },
+  L: { dot: 'bg-sky-500', ring: 'ring-sky-500/40', badge: 'bg-sky-100 text-sky-700', label: 'Leave' },
 };
 
 export default function AttendanceCard({ subject, index, targetPercent, fullRecords, isLoadingFull }) {
@@ -100,11 +100,11 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
 
   return (
     <div 
-      className={`animate-fade-up comic-card overflow-hidden`}
+      className={`animate-fade-up comic-card  overflow-hidden transition-all duration-300 ${isExpanded ? 'bg-white/80' : ''}`}
       style={{ animationDelay: `${delay}ms` }}
     >
       <div 
-        className="py-4 flex items-center gap-4 cursor-pointer select-none"
+        className="p-4 flex items-center gap-4 cursor-pointer select-none"
         onClick={() => setIsExpanded(!isExpanded)}
       >
         <div className="relative shrink-0 flex items-center justify-center h-14 w-14">
@@ -124,31 +124,34 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
               strokeDashoffset={offset}
             />
           </svg>
-          <span className={`text-[12px] tabular-nums ${colorClass}`}>{displayPercentage}</span>
+          <span className={`text-[11px] font-bold ${colorClass}`}>{displayPercentage}</span>
         </div>
         
         <div className="flex-1 min-w-0">
-          <h3 className="text-[17px] leading-snug text-emerald-950 mb-1" title={subject.Title}>
+          <h3 className="truncate font-semibold text-sm text-emerald-950 mb-1" title={subject.Title}>
             {subject.Title}
           </h3>
-          <div className="flex flex-wrap items-center gap-x-3 text-[13px] text-emerald-950/70 mb-1.5">
+          <div className="flex items-center gap-3 text-[11px] font-medium text-emerald-950/60 mb-2">
             <span className="flex items-center gap-1">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-900/20" />
               {simulatedDelivered} delivered
             </span>
             <span className="flex items-center gap-1">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500/80" />
               {attended} attended
             </span>
             <span className="flex items-center gap-1">
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-500/80" />
               {leavesLeft}/{TOTAL_LEAVES} leaves left
             </span>
           </div>
           
-          <div className="flex flex-col">
-            <p className="text-[13px] italic text-emerald-950 leading-snug">
+          <div className="inline-flex flex-col rounded-lg bg-gradient-to-r from-emerald-900/5 to-transparent py-1 px-2 border-l-2 border-emerald-500">
+            <p className="text-[11px] font-semibold text-emerald-950 leading-tight">
               {predictionMessage}
             </p>
             {predictionSubtext && (
-              <p className="text-[12px] text-emerald-950/70 mt-0.5">
+              <p className="text-[9px] font-medium text-emerald-950/60 mt-0.5">
                 {predictionSubtext}
               </p>
             )}
@@ -157,7 +160,7 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
         
         {/* Recent 5 classes indicator dots */}
         {fullRecords && fullRecords.length > 0 && (
-          <div className="flex flex-col gap-1.5 shrink-0 ml-3 mr-1.5 justify-center">
+          <div className="flex flex-col gap-1.5 shrink-0 ml-3 justify-center">
             {fullRecords.slice(0, 5).map((rec, i) => {
               const st = STATUS_STYLE[recordStatus(rec)];
 
@@ -182,7 +185,7 @@ export default function AttendanceCard({ subject, index, targetPercent, fullReco
       </div>
 
       {isExpanded && (
-        <div className="pb-4 pt-1 animate-fade-up">
+        <div className="px-4 pb-4 pt-1 animate-fade-up">
           <div className="h-px w-full bg-emerald-900/10 mb-4" />
           
           <div className="flex flex-col gap-4">

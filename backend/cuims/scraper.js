@@ -466,6 +466,85 @@ async function getMarksAllSessions(session) {
 }
 
 /**
+ * Read CGPA, SGPAs and subject grades out of the result page.
+ * Each subject table is matched to the last "Semester : N SGPA : X" text before it.
+ */
+function parseResults(html) {
+  const $ = cheerio.load(html);
+  $('script, style').remove();
+  const cell = (el) => $(el).text().replace(/\s+/g, ' ').trim();
+  const semesters = [];
+  let seen = '';
+
+  const walk = (node) => {
+    if (node.type === 'text') {
+      seen += ` ${node.data}`;
+      return;
+    }
+    const isSubjectTable =
+      node.name === 'table' && !$(node).find('table').length && /subject\s*code/i.test($(node).text()) && /grade/i.test($(node).text());
+    if (!isSubjectTable) {
+      (node.children || []).forEach(walk);
+      return;
+    }
+
+    const rows = $(node).find('tr').toArray().map((tr) => $(tr).children('td, th').toArray().map(cell));
+    const headerIndex = rows.findIndex((r) => r.some((c) => /^subject\s*code$/i.test(c)));
+    if (headerIndex < 0) return;
+    // The heading can also sit in the table's own rows, above the column names
+    seen += ` ${rows.slice(0, headerIndex).flat().join(' ')}`;
+    const heading = [...seen.matchAll(/Semester\s*:?\s*(\d+)(?:\s*SGPA\s*:?\s*([\d.]+))?/gi)].pop();
+    seen = '';
+    if (!heading) return;
+
+    const column = (re) => rows[headerIndex].findIndex((c) => re.test(c));
+    const [code, name, credits, grade] = [/code/i, /name/i, /credit/i, /grade/i].map(column);
+    semesters.push({
+      semester: Number(heading[1]),
+      sgpa: heading[2] ? parseFloat(heading[2]) : null,
+      subjects: rows
+        .slice(headerIndex + 1)
+        .filter((r) => r.length === rows[headerIndex].length && r[code])
+        .map((r) => ({ code: r[code], name: r[name] || r[code], credits: parseFloat(r[credits]) || 0, grade: r[grade] || '' })),
+    });
+  };
+  $('body').toArray().forEach(walk);
+
+  const cgpa = $('body').text().match(/CGPA\s*:?\s*(\d+(?:\.\d+)?)/i);
+  return { cgpa: cgpa ? parseFloat(cgpa[1]) : null, semesters };
+}
+
+/**
+ * Fetch official results. Some page loads need "Show Result" pressed with the "Final" type.
+ */
+async function getResults(session) {
+  const url = BASE_URL + '/result.aspx';
+  const options = { headers: { Referer: BASE_URL + '/StudentHome.aspx' } };
+  const resp = await session.get(url, options);
+  if (resp.status !== 200) throw new Error(`Result page returned ${resp.status}`);
+
+  const results = parseResults(resp.data);
+  if (results.semesters.length) return results;
+
+  const $ = cheerio.load(resp.data);
+  const form = {};
+  $('input[type="hidden"][name]').each((_, el) => {
+    form[$(el).attr('name')] = $(el).val() || '';
+  });
+  $('select[name]').each((_, el) => {
+    const opts = $(el).find('option').toArray();
+    const pick = opts.find((o) => /final/i.test($(o).text())) || opts.find((o) => $(o).attr('selected') !== undefined) || opts[0];
+    if (pick) form[$(el).attr('name')] = $(pick).attr('value') ?? $(pick).text();
+  });
+  const button = $('input[type="submit"][name], button[name]').toArray().find((el) => /show/i.test($(el).val() || $(el).text()));
+  if (!button) return results;
+  form[$(button).attr('name')] = $(button).val() || '';
+
+  const shown = await session.postForm(url, form);
+  return parseResults(String(shown.data));
+}
+
+/**
  * Fetch timetable.
  */
 async function getTimetable(session) {
@@ -546,17 +625,27 @@ async function fetchAllData(session) {
     }),
   ]);
 
+  // No usable session: every other page would fail too, so stop here
+  if (['SESSION_EXPIRED', 'PORTAL_INCOMPLETE'].includes(attendanceResult.error)) {
+    return { profile, attendance: attendanceResult, marks: { sessions: [], data: {} }, timetable: null, results: null };
+  }
+
   // Phase 2: Fetch marks and timetable in parallel
   const [marks, timetable] = await Promise.all([
     getMarksAllSessions(session).catch(() => ({ sessions: [], data: {} })),
     getTimetable(session).catch(() => null),
   ]);
+  const results = await getResults(session).catch((err) => {
+    console.log('[CUIMS] getResults failed:', err.message);
+    return null;
+  });
 
   return {
     profile,
     attendance: attendanceResult,
     marks,
     timetable,
+    results,
   };
 }
 
@@ -567,5 +656,7 @@ module.exports = {
   getFullAttendance,
   getMarksAllSessions,
   getTimetable,
+  getResults,
+  parseResults,
   fetchAllData,
 };

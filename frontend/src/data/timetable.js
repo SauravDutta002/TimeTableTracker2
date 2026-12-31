@@ -34,7 +34,7 @@ export const PEOPLE = {
     name: "Saurav",
     shortName: "Saurav",
     initials: "S",
-    gradient: "from-[#DDD8CA] to-[#DDD8CA]",
+    gradient: "from-[#FFD23F] to-[#FFD23F]",
     ring: "#8C9B86",
     schedule: {
       Mon: [
@@ -104,7 +104,7 @@ export const PEOPLE = {
     name: "Parvaaz",
     shortName: "Parvaaz",
     initials: "P",
-    gradient: "from-[#DDD8CA] to-[#DDD8CA]",
+    gradient: "from-[#FFA48D] to-[#FFA48D]",
     ring: "#627D77",
     schedule: {
       Mon: [

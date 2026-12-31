@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { HiOutlinePlus, HiXMark } from "react-icons/hi2";
 
 const KEY = "cgpa_semesters";
+const BAR_COLORS = ["#F0503F", "#FFD23F", "#5DB262", "#3E8FD0", "#9474E8", "#F07AA8", "#E8843C", "#1FA7A0"];
 
 function load() {
   try {
@@ -33,14 +34,14 @@ export default function CgpaCard() {
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(semesters)), [semesters]);
 
   const update = (i, patch) => setSemesters(semesters.map((s, j) => (j === i ? { ...s, ...patch } : s)));
-  const inputClass = "w-full min-w-0 rounded-xl bg-emerald-900/5 px-3 py-2 text-sm font-semibold text-emerald-950 outline-none focus:ring-2 focus:ring-[#1B1A18]";
+  const inputClass = "w-full min-w-0 rounded-xl bg-emerald-900/5 px-3 py-2 text-sm font-semibold text-emerald-950 outline-none focus:ring-2 focus:ring-[#3E9BCB]";
 
   return (
-    <section className="comic-card animate-fade-up py-4">
+    <section className="comic-card animate-fade-up p-5">
       <div className="flex items-start justify-between">
         <div>
-          <h3 className="text-[15px] text-emerald-950/70">CGPA</h3>
-          <p className="mt-1 text-[48px] leading-none text-emerald-950 tabular-nums">
+          <h3 className="text-[13px] font-semibold text-emerald-950/70">CGPA</h3>
+          <p className="font-serif text-[54px] leading-none text-emerald-950 tabular-nums">
             {cgpa ? cgpa.value.toFixed(2) : "–"}
           </p>
           <p className="mt-1 text-[12px] text-emerald-950/60">
@@ -78,8 +79,8 @@ export default function CgpaCard() {
           {semesters.map((s, i) => (
             <div key={i} className="flex h-full max-w-14 flex-1 flex-col items-center justify-end gap-1">
               <span className="text-[11px] font-bold tabular-nums text-emerald-950">{validSgpa(s) ? Number(s.sgpa).toFixed(1) : "–"}</span>
-              <div className="bar-grow w-full border border-b-0 border-emerald-950 bg-[#DDD8CA]"
-                style={{ height: `${validSgpa(s) ? Number(s.sgpa) * 6.5 : 2}%`, animationDelay: `${i * 80}ms` }} />
+              <div className="bar-grow w-full border-[1.5px] border-b-0 border-emerald-950 "
+                style={{ height: `${validSgpa(s) ? Number(s.sgpa) * 6.5 : 2}%`, animationDelay: `${i * 80}ms`, backgroundColor: BAR_COLORS[i % BAR_COLORS.length] }} />
               <span className="text-[10px] font-semibold text-emerald-950/60">Sem {i + 1}</span>
             </div>
           ))}

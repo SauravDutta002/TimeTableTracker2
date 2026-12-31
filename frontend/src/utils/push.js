@@ -1,10 +1,10 @@
-import { API_BASE_URL } from '../config';
+import { API_BASE_URL, BACKGROUND_ALERTS } from '../config';
 
 export const pushSupported = () =>
   'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 export const pushEnabled = () =>
-  pushSupported() && Notification.permission === 'granted' && localStorage.getItem('push_enabled') === '1';
+  BACKGROUND_ALERTS && pushSupported() && Notification.permission === 'granted' && localStorage.getItem('push_enabled') === '1';
 
 function keyToBytes(key) {
   const base64 = (key + '='.repeat((4 - (key.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/');

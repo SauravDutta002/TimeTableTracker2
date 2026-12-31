@@ -5,9 +5,10 @@ import { diffCuimsData } from '../utils/diffing';
 // Never replace the last good data with an empty fetch; keep showing the previous attendance.
 const hasAttendance = (data) => !!(data && data.attendance && data.attendance.subjects && data.attendance.subjects.length > 0);
 
-// The portal often returns no marks; keep the last ones instead of blanking the page.
+// The portal often returns no marks or results; keep the last ones instead of blanking the page.
 function keepOldMarks(oldData, newData) {
   if (!newData.marks?.sessions?.length && oldData?.marks?.sessions?.length) newData.marks = oldData.marks;
+  if (!newData.results?.semesters?.length && oldData?.results?.semesters?.length) newData.results = oldData.results;
 }
 
 function notifyChanges(oldData, newData) {
@@ -24,6 +25,8 @@ function notifyChanges(oldData, newData) {
   });
 }
 
+// Switching apps for a moment isn't a new visit; a fresh launch always checks.
+const RECHECK_AFTER_MS = 5 * 60 * 1000;
 // After a failed auto-login, wait before trying again so the account isn't hammered.
 const LOGIN_COOLDOWN_MS = 10 * 60 * 1000;
 
@@ -33,6 +36,7 @@ const LOGIN_COOLDOWN_MS = 10 * 60 * 1000;
 export default function useDataSync(cuimsToken, cuimsData, setCuimsData, setCuimsToken, onUpdated, onError) {
   const isSyncing = useRef(false);
   const didInitialSync = useRef(false);
+  const lastCheck = useRef(0);
 
   const syncData = useCallback(async () => {
     if (!cuimsToken) return;
@@ -40,6 +44,7 @@ export default function useDataSync(cuimsToken, cuimsData, setCuimsData, setCuim
 
     try {
       isSyncing.current = true;
+      lastCheck.current = Date.now();
       const response = await fetch(`${API_BASE_URL}/api/refresh`, {
         method: 'GET',
         headers: {
@@ -141,7 +146,7 @@ export default function useDataSync(cuimsToken, cuimsData, setCuimsData, setCuim
     if (!cuimsToken) return;
 
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && Date.now() - lastCheck.current > RECHECK_AFTER_MS) {
         syncData();
       }
     };
