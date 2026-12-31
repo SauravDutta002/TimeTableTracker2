@@ -45,8 +45,9 @@ import SimpleBottomNav from "./components/simple/BottomNav.jsx";
 import SimpleResultsCard from "./components/simple/ResultsCard.jsx";
 import { parvaazGreeting, simpleGreeting } from "./data/greetings.js";
 import useUiStyle from "./hooks/useUiStyle.js";
-import { keepOldSections, minutesToWait, notifyChanges, PORTAL_EMPTY, recordLogin } from "./utils/portalData.js";
-import { BACKGROUND_ALERTS } from "./config.js";
+import { keepOldSections, markAttendanceUpdated, minutesToWait, notifyChanges, PORTAL_EMPTY, recordLogin, updatedAt } from "./utils/portalData.js";
+import { readJson, SERVER_DOWN } from "./utils/api.js";
+import { API_BASE_URL, BACKGROUND_ALERTS } from "./config.js";
 import { enablePush, pushEnabled, pushSupported, serverLogout } from "./utils/push.js";
 import { HiAcademicCap, HiClock, HiSwatch, HiUser, HiOutlineAdjustmentsHorizontal, HiOutlineMinus, HiOutlinePlus } from 'react-icons/hi2';
 
@@ -97,13 +98,65 @@ export default function App() {
   }, []);
   useEffect(() => () => clearTimeout(toastTimer.current), []);
 
-  // Nothing contacts the university by itself: Update opens the login form, captcha included
+  // Marks and results need a real login, so that form (captcha included) only opens on a tap
   const [updating, setUpdating] = useState(false);
-  const handleUpdate = () => {
+  const handleUpdate = useCallback(() => {
     const minutes = minutesToWait();
-    if (minutes) showToast(`Please wait ${minutes} more minute${minutes === 1 ? '' : 's'} before updating again`, true);
+    if (minutes) showToast(`Please wait ${minutes} more minute${minutes === 1 ? '' : 's'} before logging in again`, true);
     else setUpdating(true);
-  };
+  }, [showToast]);
+
+  // Attendance refreshes from saved report ids: no login, and no effect on the university website
+  const [refreshing, setRefreshing] = useState(false);
+  const refreshBusy = useRef(false);
+  const lastCheck = useRef(0);
+  const refreshAttendance = useCallback(async (quiet) => {
+    const { reportId, sessionId } = cuimsData?.attendance ?? {};
+    if (!reportId) {
+      if (!quiet) handleUpdate();
+      return;
+    }
+    if (refreshBusy.current) return;
+    refreshBusy.current = true;
+    setRefreshing(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/attendance`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reportId, sessionId }),
+      });
+      const result = await readJson(response);
+      if (response.ok && result.success) {
+        const next = { ...cuimsData, attendance: result.attendance };
+        notifyChanges(cuimsData, next);
+        localStorage.setItem("cuims_data", JSON.stringify(next));
+        markAttendanceUpdated();
+        setCuimsData(next);
+        if (!quiet) showToast("Attendance updated", false);
+      } else if (!quiet) {
+        showToast(result.error || PORTAL_EMPTY, true);
+        if (result.code === "NEEDS_LOGIN") handleUpdate();
+      }
+    } catch {
+      if (!quiet) showToast(SERVER_DOWN, true);
+    }
+    refreshBusy.current = false;
+    setRefreshing(false);
+  }, [cuimsData, handleUpdate, showToast]);
+
+  // Check attendance when the app is opened or returned to
+  useEffect(() => {
+    if (!cuimsToken) return;
+    const check = () => {
+      if (document.visibilityState === "visible" && Date.now() - updatedAt("cuims_updated_at") > 5 * 60 * 1000 && Date.now() - lastCheck.current > 5 * 60 * 1000) {
+        lastCheck.current = Date.now();
+        refreshAttendance(true);
+      }
+    };
+    check();
+    document.addEventListener("visibilitychange", check);
+    return () => document.removeEventListener("visibilitychange", check);
+  }, [cuimsToken, refreshAttendance]);
 
   const [alertsOn, setAlertsOn] = useState(pushEnabled);
   const [alertsBusy, setAlertsBusy] = useState(false);
@@ -134,6 +187,7 @@ export default function App() {
     localStorage.removeItem("cuims_data");
     localStorage.removeItem("cuims_creds");
     localStorage.removeItem("cuims_updated_at");
+    localStorage.removeItem("cuims_marks_at");
     setAlertsOn(false);
     setUpdating(false);
     setCuimsToken(null);
@@ -161,11 +215,7 @@ export default function App() {
     }
   };
 
-  const updateBar = updating ? (
-    <Login onLoginSuccess={handleCuimsLogin} onCancel={() => setUpdating(false)} />
-  ) : (
-    <UpdateBar updatedAt={Number(localStorage.getItem("cuims_updated_at"))} now={now} onUpdate={handleUpdate} />
-  );
+  const loginForm = <Login onLoginSuccess={handleCuimsLogin} onCancel={() => setUpdating(false)} />;
 
   useEffect(() => {
     localStorage.setItem("global_target", globalTarget.toString());
@@ -384,10 +434,10 @@ export default function App() {
               <div className="flex flex-col gap-3">
                 <div className="flex items-center justify-between px-2 mb-2">
                   <h3 className="text-[20px] font-bold tracking-[-0.01em] text-ink flex items-center gap-3">
-                    {cuimsData?.profile?.name && cuimsData.profile.name !== 'Unknown' ? `${cuimsData.profile.name.split(' ')[0]}'s Attendance` : 'Your Attendance'}
+                    {cuimsData?.profile?.name && cuimsData.profile.name !== 'Unknown' ? `${cuimsData.profile.name[0].toUpperCase()}${cuimsData.profile.name.split(' ')[0].slice(1).toLowerCase()}'s Attendance` : 'Your Attendance'}
                     <button 
                       onClick={() => setShowFilter(!showFilter)}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full font-sans text-[10px] font-bold transition-all ${
+                      className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 py-1 rounded-full font-sans text-[10px] font-bold transition-all ${
                         showFilter ? 'bg-emerald-950 text-white' : 'bg-emerald-900/10 text-emerald-900 hover:bg-emerald-900/20'
                       }`}
                     >
@@ -422,7 +472,7 @@ export default function App() {
                   </div>
                 )}
 
-                {updateBar}
+                {updating ? loginForm : <UpdateBar updatedAt={updatedAt("cuims_updated_at")} now={now} busy={refreshing} note="No login needed" onUpdate={() => refreshAttendance(false)} />}
 
                 {showFilter && (
                   <div className="flex flex-col gap-3 bg-white/60 rounded-[20px] px-4 py-4 mb-1 ring-1 ring-emerald-900/10 shadow-sm backdrop-blur-md animate-fade-up">
@@ -519,7 +569,7 @@ export default function App() {
                   </button>
                 </div>
                 
-                {updateBar}
+                {updating ? loginForm : <UpdateBar updatedAt={updatedAt("cuims_marks_at")} now={now} note="Needs the captcha, takes about a minute" onUpdate={handleUpdate} />}
 
                 {cuimsData?.results?.semesters?.length > 0 ? <Results results={cuimsData.results} /> : (
                   <>

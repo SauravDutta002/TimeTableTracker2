@@ -21,6 +21,39 @@ function getPortalError(html) {
 // guess containing one is usually wrong: get a new image instead of submitting it.
 const isReliableCaptcha = (text) => /^[A-Za-z0-9]{4}$/.test(text) && !/[0Oo]/.test(text);
 
+/**
+ * The portal answers a few page loads in quick succession by emptying the menu
+ * for the whole account, on its own website too, for 5 to 10 minutes. So pages
+ * are loaded one at a time with this gap, and reading stops at the first refusal.
+ * Attendance reports (readAttendance) are sent without cookies and don't count.
+ */
+const PAGE_GAP_MS = Number(process.env.PORTAL_PAGE_GAP_MS ?? 6000);
+const REPORT_GAP_MS = Math.min(PAGE_GAP_MS, 400);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Load one portal page (or post its form), spaced from the previous one. Returns its HTML. */
+async function openPage(session, path, form) {
+  await sleep((session.lastPageAt || 0) + PAGE_GAP_MS - Date.now());
+  const url = BASE_URL + path;
+  let resp;
+  try {
+    resp = await (form ? session.postForm(url, form) : session.get(url));
+  } finally {
+    session.lastPageAt = Date.now();
+  }
+
+  if (isRedirect(resp)) {
+    const target = String(resp.headers.location || '');
+    if (/login/i.test(target) || target === '/') throw codedError('CUIMS session expired', 'SESSION_EXPIRED');
+    throw codedError('The portal refused the page', 'PORTAL_INCOMPLETE');
+  }
+  const html = String(resp.data);
+  if (resp.status !== 200 || html.includes(ERROR_HEAD)) throw new Error(`Portal error ${resp.status} on ${path.split('?')[0]}`);
+  const menu = cheerio.load(html)('#menu-content');
+  if (menu.length && !menu.find('a').length) throw codedError('The portal sent a page without its menu', 'PORTAL_INCOMPLETE');
+  return html;
+}
+
 const isRedirect = (resp) => [301, 302, 303, 307, 308].includes(resp.status);
 
 /** Open the portal's login page for a student and get its captcha. Nothing is logged in yet. */
@@ -89,19 +122,20 @@ async function finishLogin({ session, passwordUrl, fields }, password, captchaTe
   }
   if (dashUrl.startsWith('/')) dashUrl = BASE_URL + dashUrl;
 
+  let landing;
   try {
-    let dashResp = await session.get(dashUrl);
-    // Bypass the "Today's Highlight" landing page to get the real menu
-    if (dashResp.data.includes("Today's Highlight") || dashResp.data.includes('LandingPage.aspx')) {
-      dashResp = await session.get(BASE_URL + '/StudentHome.aspx');
-    }
-    session.dashHtml = dashResp.data;
+    landing = String((await session.get(dashUrl)).data);
+    // The website's landing page calls this; without it the session gets no menu
+    await session.postRaw(BASE_URL + '/LandingPage.aspx/ShowLandingPage', '{}', 'application/json; charset=utf-8', {
+      headers: { Referer: BASE_URL + '/LandingPage.aspx', 'X-Requested-With': 'XMLHttpRequest' },
+    });
+    session.lastPageAt = Date.now();
   } catch {
     // The password was accepted, so don't leave that session open
     await logout(session).catch(() => {});
     throw codedError('The university portal stopped responding. Please try again in a few minutes.', 'LOGIN_FAILED');
   }
-  if (session.dashHtml.includes('txtLoginPassword') || session.dashHtml.includes('btnNext')) {
+  if (landing.includes('txtLoginPassword') || landing.includes('btnNext')) {
     throw codedError('The university portal sent us back to the login page', 'LOGIN_REJECTED');
   }
   return session;
@@ -142,333 +176,100 @@ async function logout(session) {
   });
 }
 
-/**
- * Fetch student's full name from the profile page.
- */
-async function getProfile(session) {
-  const url = BASE_URL + '/frmAccountStudentDetails.aspx';
-  const resp = await session.get(url);
-
-  if (resp.data.includes(ERROR_HEAD)) {
-    throw new Error('UIMS internal error fetching profile');
-  }
-
-  const $ = cheerio.load(resp.data);
-  const name = $('.user-n-mob').text().trim() || 'Unknown';
-
-  return { name };
-}
-
-/**
- * Fetch attendance summary for the current session.
- * Returns: { subjects: [...], sessionId, reportId }
- */
-const ATTENDANCE_LINK_SEL = 'a[href*="frmStudentCourseWiseAttendanceSummary.aspx"]';
-
-/**
- * Find the attendance page link. The home page loads its menu via AJAX,
- * so fall back to calling StudentHome.aspx/DisplaySubjectDetails ourselves.
- */
-async function findAttendanceUrl(session) {
-  let link = null;
-  if (session.dashHtml) {
-    link = cheerio.load(session.dashHtml)(ATTENDANCE_LINK_SEL).first().attr('href');
-  }
-
-  if (!link) return null;
-  const url = link.startsWith('http') ? link : BASE_URL + '/' + link.replace(/^\//, '');
-  console.log(`[CUIMS] Found attendance URL: ${url}`);
-  return url;
-}
-
-/**
- * Fallback: the home page's "My Course & Attendance" table
- * (StudentHome.aspx/DisplaySubjectDetails) only has subject, sem and %.
- */
-async function getHomeSummary(session) {
-  const resp = await session.postRaw(BASE_URL + '/StudentHome.aspx/DisplaySubjectDetails', '{}', 'application/json', {
-    headers: { Referer: BASE_URL + '/StudentHome.aspx', 'X-Requested-With': 'XMLHttpRequest' },
-  });
-  let d;
+/** Attendance reports need only the ids below: no login, no cookies, and no effect on the student's session. */
+async function postReport(name, payload) {
+  const resp = await new CUIMSSession().postRaw(`${BASE_URL}/frmStudentCourseWiseAttendanceSummary.aspx/${name}`, payload, 'application/json; charset=utf-8');
+  let rows;
   try {
-    d = JSON.parse(resp.data).d;
+    rows = JSON.parse(resp.data).d;
+    if (rows && rows.Result !== undefined) rows = rows.Result;
+    if (typeof rows === 'string') rows = JSON.parse(rows);
   } catch {
-    // A logged-in session always gets JSON here; a page or redirect means it expired
-    if (resp.status >= 500) throw new Error(`Portal error ${resp.status} fetching attendance`);
-    throw codedError('CUIMS session expired', 'SESSION_EXPIRED');
+    rows = null;
   }
-  if (typeof d !== 'string') throw codedError('CUIMS session expired', 'SESSION_EXPIRED');
-  const $ = cheerio.load(d);
-  const subjects = [];
-  $('table tr').each((_, tr) => {
-    const tds = $(tr).find('td');
-    if (tds.length < 3) return;
-    const pct = parseFloat($(tds[2]).text().trim());
-    subjects.push({
-      Title: $(tds[0]).text().replace(/\s+/g, ' ').trim(),
-      Total_Delv: null,
-      Total_Attd: null,
-      TotalPercentage: isNaN(pct) ? 0 : pct,
-      EncryptCode: '',
-    });
-  });
-  console.log(`[CUIMS] Using home summary fallback (${subjects.length} subjects, no class counts).`);
-  return { subjects, sessionId: null, reportId: null };
+  if (!Array.isArray(rows)) throw new Error(`Portal error ${resp.status} on ${name}`);
+  return rows;
 }
 
+const isReportId = (value) => /^[\w+/=.-]{1,200}$/.test(String(value));
+
+/** Every subject's attendance, with day-wise records for subjects that have had classes. */
+async function readAttendance({ reportId, sessionId }) {
+  const subjects = await postReport('GetReport', `{UID:'${reportId}',Session:'${sessionId}'}`);
+  const fullAttendance = [];
+  for (const subject of subjects) {
+    if (!(parseInt(subject.Total_Delv) > 0) || !isReportId(subject.EncryptCode)) continue;
+    await sleep(REPORT_GAP_MS);
+    const records = await postReport(
+      'GetFullReport',
+      `{course:'${subject.EncryptCode}',UID:'${reportId}',fromDate:'0',toDate:'0',type:'All',Session:'${sessionId}'}`
+    ).catch(() => null);
+    if (records) fullAttendance.push({ title: subject.Title, records });
+  }
+  return { subjects, reportId, sessionId, fullAttendance };
+}
+
+/** Open the attendance page for the student's name and report ids, then read the reports. */
 async function getAttendance(session) {
-  const url = await findAttendanceUrl(session);
-  if (!url) {
-    // Some logins get a home page without its menu; every data page then fails
-    // for that whole session, and only a later login fixes it.
-    const summary = await getHomeSummary(session);
-    if (summary.subjects.length === 0) {
-      throw codedError('The portal opened without its menu', 'PORTAL_INCOMPLETE');
-    }
-    return summary;
-  }
-
-  const resp = await session.get(url);
-
-  const location = String(resp.headers.location || '');
-  if ([301, 302, 303, 307, 308].includes(resp.status)) {
-    console.log(`[CUIMS] Attendance page redirected to ${location}`);
-    return getHomeSummary(session);
-  }
-  if (typeof resp.data === 'string' && resp.data.includes(ERROR_HEAD)) {
-    throw new Error('UIMS internal error fetching attendance');
-  }
-
-  const html = resp.data;
-
-  // Extract report ID and session ID via robust regex
-  const reportMatch = html.match(/getReport\(['"]([^'"]+)['"],\s*['"]([^'"]+)['"]\)/i);
-  const reportId = reportMatch ? reportMatch[1] : null;
-  const sessionId = reportMatch ? reportMatch[2] : null;
-
-  if (!sessionId || !reportId) {
-    console.log('[CUIMS] Failed to find reportId.');
-    return getHomeSummary(session);
-  }
-
-  // Fetch JSON attendance data
-  const reportUrl =
-    BASE_URL + '/frmStudentCourseWiseAttendanceSummary.aspx/GetReport';
-  const jsonData = `{UID:'${reportId}',Session:'${sessionId}'}`;
-  const reportResp = await session.postRaw(reportUrl, jsonData);
-
-  const parsed = JSON.parse(reportResp.data);
-  const subjects = typeof parsed.d === 'string' ? JSON.parse(parsed.d) : parsed.d || [];
-
-  return { subjects, sessionId, reportId };
+  const html = await openPage(session, '/frmStudentCourseWiseAttendanceSummary.aspx?type=etgkYfqBdH1fSfc255iYGw==');
+  const ids = html.match(/getReport\(['"]([^'"]+)['"],\s*['"]([^'"]+)['"]\)/i);
+  if (!ids || !isReportId(ids[1]) || !isReportId(ids[2])) throw new Error('The attendance page had no report');
+  const attendance = await readAttendance({ reportId: ids[1], sessionId: ids[2] });
+  return { attendance, name: cheerio.load(html)('.user-n-mob').first().text().trim() || 'Unknown' };
 }
 
-/**
- * Fetch day-wise attendance for each subject.
- */
-async function getFullAttendance(session, subjects, reportId, sessionId) {
-  const results = [];
-  
-  let attendanceMainUrl = BASE_URL + '/frmStudentAttendanceSummary.aspx';
-  try {
-    if (session.dashHtml) {
-      const cheerio = require('cheerio');
-      const $ = cheerio.load(session.dashHtml);
-      const link = $('a[href*="frmStudentAttendanceSummary.aspx"]').first().attr('href');
-      if (link) {
-        attendanceMainUrl = link.startsWith('http') ? link : BASE_URL + '/' + link.replace(/^\//, '');
-      }
-    }
-    await session.get(attendanceMainUrl);
-  } catch (e) {}
+const MARKS_SELECT = 'select[name$="ddlCAndPSession"]';
 
-  for (const subj of subjects) {
-    const encryptCode = subj.EncryptCode || '';
-    if (!encryptCode) {
-      results.push({ title: subj.Title, records: [] });
-      continue;
-    }
-
-    try {
-      const pageUrl = BASE_URL + `/frmStudentCourseWiseAttendanceSummary.aspx?type=${encodeURIComponent(encryptCode)}`;
-      const pageResp = await session.get(pageUrl, {
-        headers: { Referer: attendanceMainUrl }
-      });
-      
-      const cheerio = require('cheerio');
-      const $page = cheerio.load(pageResp.data);
-      
-      // Extract hidden fields from the specific course page
-      // Often ASP.NET stores these in inputs or script tags.
-      let hiddenCourse = $page('input[name*="course"], input[id*="course"], input[id*="Course"]').val() || '';
-      let hiddenUID = $page('input[name*="UID"], input[id*="UID"]').val() || reportId;
-      let hiddenSession = $page('input[name*="Session"], input[id*="Session"]').val() || sessionId;
-      
-      // Sometimes they are in javascript variables
-      if (!hiddenCourse) {
-         const html = pageResp.data;
-         const courseMatch = html.match(/course\s*:\s*['"]([^'"]+)['"]/);
-         if (courseMatch) hiddenCourse = courseMatch[1];
-         
-         const uidMatch = html.match(/UID\s*:\s*['"]([^'"]+)['"]/);
-         if (uidMatch) hiddenUID = uidMatch[1];
-         
-         const sessionMatch = html.match(/Session\s*:\s*['"]([^'"]+)['"]/);
-         if (sessionMatch) hiddenSession = sessionMatch[1];
-      }
-      
-      // Fallback to encryptCode if we still couldn't find it (unlikely)
-      if (!hiddenCourse) hiddenCourse = encryptCode;
-
-      const fullReportUrl = BASE_URL + '/frmStudentCourseWiseAttendanceSummary.aspx/GetFullReport';
-      const payload = `{course:'${hiddenCourse}',UID:'${hiddenUID}',fromDate:'0',toDate:'0',type:'All',Session:'${hiddenSession}'}`;
-      
-      const resp = await session.postRaw(fullReportUrl, payload, 'application/json', {
-        headers: { Referer: pageUrl }
-      });
-      
-      const parsed = JSON.parse(resp.data);
-      let dVal = parsed.d;
-      
-      if (dVal && typeof dVal === 'object' && typeof dVal.Result === 'string') {
-        dVal = dVal.Result;
-      }
-
-      let records = [];
-      if (typeof dVal === 'string') {
-        try {
-          records = JSON.parse(dVal);
-        } catch {
-          records = [];
-        }
-      } else if (Array.isArray(dVal)) {
-        records = dVal;
-      } else {
-        records = dVal || [];
-      }
-      
-      console.log(`\n=== ATTENDANCE FOR: ${subj.Title} ===`);
-      if (records.length > 0) {
-        records.slice(0, 5).forEach((r, idx) => {
-           console.log(`  [${idx+1}] Date: ${r.AttDate}, Status: ${(r.Status || r.AttendanceCode) === 'P' ? 'PRESENT' : 'ABSENT'}`);
-        });
-        console.log(`  (Showing first 5 out of ${records.length} records)`);
-      } else {
-        console.log(`  No records found.`);
-      }
-      console.log(`=====================================\n`);
-
-      results.push({
-        title: subj.Title,
-        records: records,
-      });
-    } catch (err) {
-      console.log('[CUIMS] getFullAttendance error for', subj.Title, err.message);
-      results.push({ title: subj.Title, records: [] });
-    }
-  }
-
-  return results;
-}
-
-/**
- * Fetch available sessions and marks for each session.
- */
-async function getMarksAllSessions(session) {
-  // Dynamically find the marks URL from the dashboard menu
-  let marksUrl = BASE_URL + '/frmStudentMarksView.aspx';
-  if (session.dashHtml) {
-    const $ = cheerio.load(session.dashHtml);
-    const link = $('a[href*="frmStudentMarksView.aspx"]').first().attr('href');
-    if (link) {
-      marksUrl = link.startsWith('http') ? link : BASE_URL + '/' + link.replace(/^\//, '');
-      console.log(`[CUIMS] Found dynamic marks URL: ${marksUrl}`);
-    } else {
-      console.log(`[CUIMS] Warning: Could not find dynamic marks link, falling back to default.`);
-    }
-  }
-
-  const resp = await session.get(marksUrl);
-
-  if (resp.status !== 200 || resp.data.length < 500) {
-    return { sessions: [], data: {} };
-  }
-
-  const $ = cheerio.load(resp.data);
-  const selectTag = $(
-    'select[name="ctl00$ContentPlaceHolder1$wucStudentMarksView$ddlCAndPSession"]'
-  );
-
-  if (!selectTag.length) return { sessions: [], data: {} };
-
-  const sessions = [];
-  selectTag.find('option').each((_, el) => {
-    const opt = $(el);
-    sessions.push({
-      value: opt.attr('value'),
-      name: opt.text().trim(),
-      isCurrent: opt.attr('selected') !== undefined,
+function parseMarks(html) {
+  const $ = cheerio.load(html);
+  const subjects = [];
+  $('#accordion h3').each((_, h3) => {
+    const marks = [];
+    $(h3).nextAll('div').first().find('tr').each((__, tr) => {
+      const cells = $(tr).children('td').toArray().map((td) => $(td).text().replace(/\s+/g, ' ').trim());
+      if (cells.length >= 3) marks.push({ element: cells[0], total: cells[cells.length - 2], obtained: cells[cells.length - 1] });
     });
+    subjects.push({ name: $(h3).text().replace(/\s+/g, ' ').trim(), marks });
   });
+  return subjects;
+}
 
-  // Fetch marks for each session
-  const marksData = {};
-  for (const sess of sessions) {
+/** Internal marks for the current session and the previous one. */
+async function getMarks(session) {
+  const path = '/frmStudentMarksView.aspx';
+  const html = await openPage(session, path);
+  const $ = cheerio.load(html);
+  const select = $(MARKS_SELECT).first();
+  if (!select.length) throw new Error('The marks page had no session list');
+
+  const options = select.find('option').toArray().map((el) => ({
+    value: $(el).attr('value'),
+    name: $(el).text().trim(),
+    isCurrent: $(el).attr('selected') !== undefined,
+  }));
+  const current = options.find((o) => o.isCurrent) || options[0];
+  const marks = { sessions: [{ ...current, isCurrent: true }], data: { [current.value]: parseMarks(html) } };
+
+  const previous = options.find((o) => o !== current && /previous/i.test(o.name));
+  if (previous) {
+    // The session list submits the page's own form
+    const form = { __EVENTTARGET: select.attr('name'), __EVENTARGUMENT: '', __LASTFOCUS: '' };
+    $('input[type="hidden"][name]').each((_, el) => {
+      if (!(($(el).attr('name')) in form)) form[$(el).attr('name')] = $(el).attr('value') || '';
+    });
+    form[select.attr('name')] = previous.value;
     try {
-      // Re-fetch the marks page to get fresh VIEWSTATE
-      const freshResp = await session.get(marksUrl);
-      const $fresh = cheerio.load(freshResp.data);
-
-      const formData = {
-        'ctl00$ContentPlaceHolder1$wucStudentMarksView$ddlCAndPSession':
-          sess.value,
-      };
-      const vs = $fresh('input[name="__VIEWSTATE"]').val();
-      const ev = $fresh('input[name="__EVENTVALIDATION"]').val();
-      if (vs) formData.__VIEWSTATE = vs;
-      if (ev) formData.__EVENTVALIDATION = ev;
-
-      const marksResp = await session.postForm(marksUrl, formData);
-      const $marks = cheerio.load(marksResp.data);
-      const accordion = $marks('#accordion');
-
-      if (!accordion.length) {
-        marksData[sess.value] = [];
-        continue;
+      const shown = await openPage(session, path, form);
+      if (cheerio.load(shown)(MARKS_SELECT).first().find('option[selected]').attr('value') === previous.value) {
+        marks.sessions.push({ ...previous, isCurrent: false });
+        marks.data[previous.value] = parseMarks(shown);
       }
-
-      const subjectNames = [];
-      accordion.find('h3').each((_, el) => {
-        subjectNames.push($marks(el).text().trim());
-      });
-
-      const divs = accordion.children('div');
-      const subjects = [];
-
-      for (let i = 0; i < Math.min(subjectNames.length, divs.length); i++) {
-        const marks = [];
-        $marks(divs[i])
-          .find('tbody tr')
-          .each((_, tr) => {
-            const tds = $marks(tr).find('td');
-            if (tds.length >= 3) {
-              marks.push({
-                element: $marks(tds[0]).text().trim(),
-                total: $marks(tds[1]).text().trim(),
-                obtained: $marks(tds[2]).text().trim(),
-              });
-            }
-          });
-        subjects.push({ name: subjectNames[i], marks });
-      }
-
-      marksData[sess.value] = subjects;
-    } catch {
-      marksData[sess.value] = [];
+    } catch (err) {
+      if (err.code) err.partial = marks;
+      throw err;
     }
   }
-
-  return { sessions, data: marksData };
+  return marks;
 }
 
 /**
@@ -520,139 +321,43 @@ function parseResults(html) {
   return { cgpa: cgpa ? parseFloat(cgpa[1]) : null, semesters };
 }
 
-/**
- * Fetch official results. Some page loads need "Show Result" pressed with the "Final" type.
- */
+/** Official results. The page opens on the final result: every published semester, SGPA and CGPA. */
 async function getResults(session) {
-  const url = BASE_URL + '/result.aspx';
-  const options = { headers: { Referer: BASE_URL + '/StudentHome.aspx' } };
-  const resp = await session.get(url, options);
-  if (resp.status !== 200) throw new Error(`Result page returned ${resp.status}`);
-
-  const results = parseResults(resp.data);
-  if (results.semesters.length) return results;
-
-  const $ = cheerio.load(resp.data);
-  const form = {};
-  $('input[type="hidden"][name]').each((_, el) => {
-    form[$(el).attr('name')] = $(el).val() || '';
-  });
-  $('select[name]').each((_, el) => {
-    const opts = $(el).find('option').toArray();
-    const pick = opts.find((o) => /final/i.test($(o).text())) || opts.find((o) => $(o).attr('selected') !== undefined) || opts[0];
-    if (pick) form[$(el).attr('name')] = $(pick).attr('value') ?? $(pick).text();
-  });
-  const button = $('input[type="submit"][name], button[name]').toArray().find((el) => /show/i.test($(el).val() || $(el).text()));
-  if (!button) return results;
-  form[$(button).attr('name')] = $(button).val() || '';
-
-  const shown = await session.postForm(url, form);
-  return parseResults(String(shown.data));
+  return parseResults(await openPage(session, '/result.aspx'));
 }
 
 /**
- * Fetch timetable.
- */
-async function getTimetable(session) {
-  const ttHtml = await session.get(BASE_URL + '/frmMyTimeTable.aspx');
-  const tt$ = cheerio.load(ttHtml.data);
-  
-  let ttTable = tt$('#grdMain');
-  let loaded$ = tt$;
-
-  if (!ttTable.length) {
-    const ttVs = tt$('input[name="__VIEWSTATE"]').val();
-    if (ttVs) {
-      const postData = {
-        __VIEWSTATE: ttVs,
-        __EVENTTARGET: 'ctl00$ContentPlaceHolder1$ReportViewer1$ctl09$Reserved_AsyncLoadTarget',
-      };
-      const ttRes = await session.postForm(BASE_URL + '/frmMyTimeTable.aspx', postData);
-      loaded$ = cheerio.load(ttRes.data);
-      ttTable = loaded$('#grdMain');
-    }
-  }
-
-  if (!ttTable.length) return null;
-
-  const mappingTable = loaded$('#ContentPlaceHolder1_gvMyTimeTableDetails');
-
-  // Build course code → name mapping
-  const courseCodes = {};
-  if (mappingTable.length) {
-    mappingTable.find('tr').each((_, row) => {
-      const tds = loaded$(row).find('td');
-      if (tds.length > 1) {
-        const code = loaded$(tds[0]).text().trim();
-        const name = loaded$(tds[1]).text().trim();
-        courseCodes[code] = name;
-      }
-    });
-  }
-
-  // Parse timetable grid
-  const rows = ttTable.find('tr');
-  const headers = [];
-  rows
-    .first()
-    .find('th')
-    .each((_, th) => headers.push(loaded$(th).text().trim()));
-
-  const days = headers.slice(1); // first column is time slot
-  const timetable = {};
-
-  rows.slice(1).each((_, row) => {
-    const tds = loaded$(row).find('td');
-    const timeSlot = loaded$(tds[0]).text().trim();
-
-    tds.slice(1).each((dayIdx, td) => {
-      const cellText = loaded$(td).text().trim();
-      const day = days[dayIdx];
-      if (!day) return;
-
-      if (!timetable[day]) timetable[day] = {};
-      timetable[day][timeSlot] = cellText || null;
-    });
-  });
-
-  return { schedule: timetable, courseCodes, days };
-}
-
-/**
- * Fetch ALL CUIMS data in one go (used after login).
+ * Read everything the app shows, about four pages. If the portal refuses one,
+ * the rest are skipped (more loads would only prolong it) and `incomplete` is set.
  */
 async function fetchAllData(session) {
-  // Phase 1: Fetch profile and attendance in parallel
-  const [profile, attendanceResult] = await Promise.all([
-    getProfile(session).catch(() => ({ name: 'Unknown' })),
-    getAttendance(session).catch((err) => {
-      console.log('[CUIMS] getAttendance failed:', err.message);
-      return { subjects: [], sessionId: null, reportId: null, error: err.code || 'FETCH_FAILED' };
-    }),
-  ]);
+  const data = { profile: { name: 'Unknown' }, attendance: { subjects: [], reportId: null, sessionId: null }, marks: { sessions: [], data: {} }, results: null };
+  const steps = [
+    async () => {
+      const { attendance, name } = await getAttendance(session);
+      data.attendance = attendance;
+      data.profile = { name };
+    },
+    async () => {
+      data.marks = await getMarks(session);
+    },
+    async () => {
+      data.results = await getResults(session);
+    },
+  ];
 
-  // No usable session: every other page would fail too, so stop here
-  if (['SESSION_EXPIRED', 'PORTAL_INCOMPLETE'].includes(attendanceResult.error)) {
-    return { profile, attendance: attendanceResult, marks: { sessions: [], data: {} }, timetable: null, results: null };
+  for (const step of steps) {
+    try {
+      await step();
+    } catch (err) {
+      console.log('[CUIMS] Reading stopped or skipped:', err.code || '', err.message);
+      data.incomplete = true;
+      if (err.partial) data.marks = err.partial;
+      if (['SESSION_EXPIRED', 'PORTAL_INCOMPLETE'].includes(err.code)) break;
+    }
   }
-
-  // Phase 2: Fetch marks and timetable in parallel
-  const [marks, timetable] = await Promise.all([
-    getMarksAllSessions(session).catch(() => ({ sessions: [], data: {} })),
-    getTimetable(session).catch(() => null),
-  ]);
-  const results = await getResults(session).catch((err) => {
-    console.log('[CUIMS] getResults failed:', err.message);
-    return null;
-  });
-
-  return {
-    profile,
-    attendance: attendanceResult,
-    marks,
-    timetable,
-    results,
-  };
+  if (!data.attendance.reportId) data.attendance.error = 'PORTAL_INCOMPLETE';
+  return data;
 }
 
 module.exports = {
@@ -660,11 +365,10 @@ module.exports = {
   finishLogin,
   login,
   logout,
-  getProfile,
+  isReportId,
+  readAttendance,
   getAttendance,
-  getFullAttendance,
-  getMarksAllSessions,
-  getTimetable,
+  getMarks,
   getResults,
   parseResults,
   fetchAllData,

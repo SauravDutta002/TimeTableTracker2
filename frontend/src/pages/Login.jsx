@@ -96,7 +96,7 @@ export default function Login({ onLoginSuccess, onCancel }) {
           </button>
         )}
       </div>
-      <p className="mt-1 text-[15px] leading-snug text-ink-soft">Log out of the university website first, or its menu may go blank</p>
+      <p className="mt-1 text-[15px] leading-snug text-ink-soft">{busy === "login" ? "Reading slowly so the university website keeps working. Don't browse it until this finishes" : "Close the university website while this runs"}</p>
 
       <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-3">
         {askDetails ? (

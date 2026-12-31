@@ -1,6 +1,6 @@
 const express = require('express');
 const { randomUUID } = require('crypto');
-const { startLogin, finishLogin, logout, fetchAllData, getFullAttendance } = require('../cuims/scraper');
+const { startLogin, finishLogin, logout, fetchAllData, isReportId, readAttendance } = require('../cuims/scraper');
 const push = require('../push');
 
 const router = express.Router();
@@ -13,23 +13,12 @@ const waiting = new Map();
 const WAIT_MS = 5 * 60 * 1000;
 const MAX_WAITING = 100;
 
-/**
- * Read everything, then log out again. The portal breaks the website's
- * menu for a student who has a second session open, so never leave one behind.
- */
+/** Read everything, then end the session on the portal. */
 async function readPortal(cuimsSession) {
   try {
-    const data = await fetchAllData(cuimsSession);
-    const { attendance } = data;
-    if (attendance.reportId) {
-      const held = attendance.subjects.filter((s) => parseInt(s.Total_Delv) > 0);
-      attendance.fullAttendance = await getFullAttendance(cuimsSession, held, attendance.reportId, attendance.sessionId).catch(() => undefined);
-    }
-    return data;
+    return await fetchAllData(cuimsSession);
   } finally {
-    await logout(cuimsSession)
-      .catch(() => logout(cuimsSession))
-      .catch((err) => console.log('[Auth] Portal logout failed:', err.message));
+    await logout(cuimsSession).catch((err) => console.log('[Auth] Portal logout failed:', err.message));
   }
 }
 
@@ -88,6 +77,23 @@ router.post('/login/finish', async (req, res) => {
     const token = randomUUID();
     sessions.set(token, { cuimsSession, data, uid: pending.uid, loginTime: Date.now() });
     res.json({ success: true, token, data });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+/**
+ * POST /api/attendance
+ * Body: { reportId, sessionId } from an earlier login. Refreshes attendance
+ * without logging in, so it never affects the student's university session.
+ */
+router.post('/attendance', async (req, res) => {
+  const { reportId, sessionId } = req.body;
+  if (!isReportId(reportId) || !isReportId(sessionId)) return res.status(400).json({ success: false, error: 'Sign in first', code: 'NEEDS_LOGIN' });
+  try {
+    const attendance = await readAttendance({ reportId, sessionId });
+    if (!attendance.subjects.length) return res.status(409).json({ success: false, error: 'Please sign in again to get your attendance', code: 'NEEDS_LOGIN' });
+    res.json({ success: true, attendance });
   } catch (err) {
     sendError(res, err);
   }
